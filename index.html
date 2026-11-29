@@ -149,11 +149,11 @@ const FAC_ENEMIES = {
 };
 
 const HULLS = {
-  wren:     { name: 'Wren',     desc: 'Balanced starter frame. Forgiving and steady.', hull: 100, shield: 40, speed: 330, thrust: 540, turn: 4.4, cargo: 40, slots: { weapon: 2, mining: 1, utility: 2, special: 1 }, scan: 1500, col: '#7fd7ff' },
-  mule:     { name: 'Mule',     desc: 'Hauler. A cavernous hold, two mining rigs, few guns.', hull: 150, shield: 35, speed: 290, thrust: 440, turn: 3.5, cargo: 95, slots: { weapon: 1, mining: 2, utility: 3, special: 1 }, scan: 1400, col: '#ffcf6a', unlock: 'u_mule' },
-  lancer:   { name: 'Lancer',   desc: 'Fighter. Four hardpoints, a cramped hold.', hull: 90, shield: 60, speed: 360, thrust: 620, turn: 5.1, cargo: 25, slots: { weapon: 4, mining: 1, utility: 1, special: 1 }, scan: 1300, col: '#ff7a7a', unlock: 'u_lancer' },
-  seeker:   { name: 'Seeker',   desc: 'Explorer. Long-range scans, hazard-proofed, quick boost.', hull: 85, shield: 45, speed: 375, thrust: 580, turn: 4.7, cargo: 35, slots: { weapon: 2, mining: 1, utility: 3, special: 1 }, scan: 2500, hazard: 1.6, boostCd: .7, col: '#8affc1', unlock: 'u_seeker' },
-  revenant: { name: 'Revenant', desc: 'Stitched together from the wrecks of those before you.', hull: 125, shield: 50, speed: 340, thrust: 550, turn: 4.5, cargo: 55, slots: { weapon: 3, mining: 2, utility: 2, special: 1 }, scan: 1800, col: '#e0b0ff', unlock: 'legacy3' },
+  wren:     { name: 'Wren',     desc: 'Balanced starter frame. Forgiving and steady.', hull: 100, shield: 40, speed: 330, thrust: 540, turn: 4.4, cargo: 60, slots: { weapon: 2, mining: 1, utility: 2, special: 1 }, scan: 1500, col: '#7fd7ff' },
+  mule:     { name: 'Mule',     desc: 'Hauler. A cavernous hold, two mining rigs, few guns.', hull: 150, shield: 35, speed: 290, thrust: 440, turn: 3.5, cargo: 130, slots: { weapon: 1, mining: 2, utility: 3, special: 1 }, scan: 1400, col: '#ffcf6a', unlock: 'u_mule' },
+  lancer:   { name: 'Lancer',   desc: 'Fighter. Four hardpoints, a cramped hold.', hull: 90, shield: 60, speed: 360, thrust: 620, turn: 5.1, cargo: 40, slots: { weapon: 4, mining: 1, utility: 1, special: 1 }, scan: 1300, col: '#ff7a7a', unlock: 'u_lancer' },
+  seeker:   { name: 'Seeker',   desc: 'Explorer. Long-range scans, hazard-proofed, quick boost.', hull: 85, shield: 45, speed: 375, thrust: 580, turn: 4.7, cargo: 50, slots: { weapon: 2, mining: 1, utility: 3, special: 1 }, scan: 2500, hazard: 1.6, boostCd: .7, col: '#8affc1', unlock: 'u_seeker' },
+  revenant: { name: 'Revenant', desc: 'Stitched together from the wrecks of those before you.', hull: 125, shield: 50, speed: 340, thrust: 550, turn: 4.5, cargo: 80, slots: { weapon: 3, mining: 2, utility: 2, special: 1 }, scan: 1800, col: '#e0b0ff', unlock: 'legacy3' },
 };
 
 const MODS = {
@@ -634,7 +634,7 @@ function ringAt(x, y) {
 }
 const levelAt = (x, y) => 1 + Math.max(0, effDist(x, y)) / 8500;
 const lvlHp = l => 1 + .36 * Math.pow(l - 1, 1.17);
-const lvlDmg = l => 1 + .2 * (l - 1);
+const lvlDmg = l => 1 + .24 * (l - 1);
 
 function rockVerts(rg, n) { const v = []; for (let i = 0; i < n; i++) { const a = i / n * TAU + rg.r(-.2, .2), r = rg.r(.72, 1.08); v.push(Math.cos(a) * r, Math.sin(a) * r); } return v; }
 function makeRock(rg, x, y, r, ore, ckey, id, gold) {
@@ -840,7 +840,7 @@ function spawnEnt(k, x, y, o = {}) {
 }
 function findTarget(e) {
   const S = run.ship; let best = null;
-  let bd = Math.pow(e.K.aggro || (e.K.boss ? 1800 : 950), 2);
+  let bd = Math.pow(e.K.aggro || (e.K.boss ? 1800 : e.hunt ? 1600 : 950), 2);
   if (isHostileP(e)) {
     const q = run.artifacts.includes('quiet') ? .56 : 1;
     if (W.decoy) { const d = dist2(e.x, e.y, W.decoy.x, W.decoy.y); if (d < bd) { best = W.decoy; bd = d; } }
@@ -1206,8 +1206,8 @@ function applyGravity(o, dt, isP) {
       o.vx += (f.x - o.x) / d * a * dt; o.vy += (f.y - o.y) / d * a * dt;
       if (d < f.r + (o.r || PL_R)) { const nx = (o.x - f.x) / d, ny = (o.y - f.y) / d, pen = f.r + (o.r || PL_R) - d; o.x += nx * pen; o.y += ny * pen; const vn = o.vx * nx + o.vy * ny; if (vn < 0) { o.vx -= vn * 1.4 * nx; o.vy -= vn * 1.4 * ny; } }
     } else if (f.t === 'bh') {
-      const d2 = dist2(o.x, o.y, f.x, f.y); if (d2 > 2300 * 2300) continue;
-      const d = Math.sqrt(d2) || 1, a = Math.min(2600, 1.1e8 / d2);
+      const d2 = dist2(o.x, o.y, f.x, f.y); if (d2 > 1800 * 1800) continue;
+      const d = Math.sqrt(d2) || 1, a = Math.min(2600, 6.5e7 / d2);
       o.vx += (f.x - o.x) / d * a * dt; o.vy += (f.y - o.y) / d * a * dt;
       if (d < f.r * .85) { if (isP) die('the event horizon', 'Crossed the event horizon of a black hole.'); else if (o.K && !o.K.boss) { o.dead = 1; burst(o.x, o.y, 20, '#ffffff', 200, .6); } }
     }
@@ -1441,7 +1441,7 @@ function gainXP(v) {
   let need = xpNeed(run.level);
   while (run.xp >= need) { run.xp -= need; run.level++; W.pendingLevels++; need = xpNeed(run.level); }
 }
-const xpNeed = l => Math.floor(16 * Math.pow(l, 1.42) + 12);
+const xpNeed = l => Math.floor(12 * Math.pow(l, 1.3) + 12);
 function updatePicks(dt) {
   const S = run.ship, mg2 = ST.magnet ** 2, free = cargoFree();
   let freeLeft = free;
@@ -1587,7 +1587,7 @@ function updateFeatures(dt) {
         break;
       case 'bh':
         if (d2 < 1600 * 1600 && !run.known.bh[f.id]) { run.known.bh[f.id] = { x: f.x, y: f.y }; toast('Black hole! Its pull is strong. Keep your distance.', '#ffb07a', 4); }
-        if (d2 < 520 * 520 && G.time - (W.bhWarn || -99) > 5) { W.bhWarn = G.time; toast('Gravity critical. Thrust away!', '#ff6a6a', 2.5); haptic(40); }
+        if (d2 < 720 * 720 && G.time - (W.bhWarn || -99) > 5) { W.bhWarn = G.time; toast('Gravity critical. Thrust away!', '#ff6a6a', 2.5); haptic(40); }
         if (d2 < 1000 * 1000 && !f.done) {
           f.done = true; markDiff(f.ck, 'bh');
           for (let i = 0; i < 9; i++) { const a = i / 9 * TAU, rr = f.r * 3.4; drop('ore', f.x + Math.cos(a) * rr, f.y + Math.sin(a) * rr, { item: 'aether', v: 1, life: 400 }); }
@@ -1746,7 +1746,7 @@ function updateDirector(dt) {
   // hostile spawns
   W.tSpawn -= dt;
   if (W.tSpawn <= 0) {
-    W.tSpawn = [85, 42, 26, 17, 18][W.ring] * rnd(.7, 1.3);
+    W.tSpawn = [85, 40, 24, 15, 16][W.ring] * rnd(.7, 1.3);
     const safe = W.stations.some(s => (s.fac === 'militia' || s.type === 'haven') && dist2(s.x, s.y, S.x, S.y) < 3200 * 3200);
     const cap = [4, 9, 14, 20, 16][W.ring];
     if (W.recovery > 0) W.tSpawn = Math.min(W.tSpawn, W.recovery + 3);
@@ -1757,9 +1757,9 @@ function updateDirector(dt) {
 }
 function spawnGroup() {
   const S = run.ship, ring = W.ring;
-  const fwd = rnd() < .6, a = fwd ? S.a + rnd(-.9, .9) : rnd(TAU), d = rnd(1050, 1350);
+  const fwd = rnd() < .6, a = fwd ? S.a + rnd(-.9, .9) : rnd(TAU), d = rnd(950, 1200);
   const x = S.x + Math.cos(a) * d, y = S.y + Math.sin(a) * d, lvl = levelAt(x, y);
-  const sp = (k, n, o = {}) => { for (let i = 0; i < n; i++) spawnEnt(k, x + rnd(-130, 130), y + rnd(-130, 130), Object.assign({ lvl }, o)); };
+  const sp = (k, n, o = {}) => { for (let i = 0; i < n; i++) spawnEnt(k, x + rnd(-130, 130), y + rnd(-130, 130), Object.assign({ lvl, hunt: W.ring >= 1 || rnd() < .5 }, o)); };
   const el = ring >= 3 ? .3 : ring === 2 ? .12 : 0;
   const choir = (communion() ? 0 : 1) * [.3, .45, .55, .55, 1][ring];
   const r = rnd();
@@ -1814,7 +1814,7 @@ function bossKilled(e) {
   if (e.k === 'leviathan' && !run.artifacts.includes('heart')) drop('art', e.x, e.y, { item: 'heart' });
   if (e.k === 'matriarch' && !run.artifacts.includes('crown')) drop('art', e.x, e.y, { item: 'crown' });
   if (e.k === 'dread' && !run.artifacts.includes('ledger')) drop('art', e.x, e.y, { item: 'ledger' });
-  W.fireworks = 4; banner(`${e.K.name} falls`, 'The Drift exhales.', e.K.col, 5);
+  W.fireworks = 4; banner(`${e.K.name} falls`, e.k === 'warden' ? 'The way to the heart of the Anomaly is open.' : 'The Drift exhales.', e.K.col, 5);
   W.recovery = 60;
 }
 
@@ -1826,8 +1826,8 @@ function updateEvents(dt) {
   if (W.tEvent > 0) return;
   if (W.spectacle || G.boss || W.tension > .3) { W.tEvent = 20; return; }
   W.tEvent = rnd(170, 320);
-  const ring = W.ring;
-  const pool = { aurora: 1, storm: ring >= 1 ? 1 : .3, meteors: 1, supernova: ring >= 1 ? .8 : .3, comets: 1, giant: .8, whales: ring >= 1 ? 1.2 : .6, jellies: 1, golden: .8 };
+  const rg = W.ring;
+  const pool = { aurora: 1, storm: rg >= 1 ? 1 : .3, meteors: 1, supernova: rg >= 1 ? .8 : .3, comets: 1, giant: .8, whales: rg >= 1 ? 1.2 : .6, jellies: 1, golden: .8 };
   startEvent(weighted(pool));
 }
 function startEvent(k) {
@@ -2171,7 +2171,7 @@ const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 function calcEchoes() {
   const b = [];
   const add = (l, v) => { v = Math.floor(v); if (v > 0) b.push([l, v]); };
-  add('Banked trade', run.banked / 150); add('Deepest reach', run.maxDist / 2000); add('Level reached', run.level);
+  add('Banked trade', run.banked / 200); add('Deepest reach', run.maxDist / 2000); add('Level reached', run.level);
   add('Artifacts', run.artifacts.length * 5); add('Resonant shards', run.shards * 15); add('Giants felled', run.giants * 25);
   add('Contracts', run.contractsDone * 3); add('Log fragments', run.lore.length * 2); if (run.legacyFound) add('Legacy recovered', 10);
   add('Echoes gathered', run.bonusEchoes || 0); if (run.ascended) add('Ascension', 150);
@@ -2287,12 +2287,11 @@ function drawSpectacleBack() {
   if (s.k === 'aurora') {
     for (let b = 0; b < 3; b++) {
       const col = b % 2 ? s.col2 : s.col, base = VH * (.12 + b * .09);
-      ctx.globalAlpha = .26 * env;
-      for (let x = 0; x < VW; x += 6) {
+      ctx.globalAlpha = .26 * env; const strip = auroraStrip(col);
+      for (let x = 0; x < VW; x += 5) {
         const y = base + Math.sin(x * .006 + G.time * .35 + b * 2) * 40 + Math.sin(x * .017 - G.time * .5) * 14;
         const h = 90 + Math.sin(x * .01 + G.time + b) * 40;
-        const gr = ctx.createLinearGradient(0, y - h, 0, y + 10); gr.addColorStop(0, hexA(col, 0)); gr.addColorStop(.8, hexA(col, .9)); gr.addColorStop(1, hexA(col, 0));
-        ctx.fillStyle = gr; ctx.fillRect(x, y - h, 6, h + 10);
+        ctx.drawImage(strip, x, y - h, 6, h + 10);
       }
     }
   } else if (s.k === 'storm') {
@@ -2333,6 +2332,13 @@ function drawSpectacleBack() {
     ctx.beginPath(); ctx.ellipse(x, y, R0 * 1.8, R0 * .32, -.25, 0, TAU); ctx.stroke(); ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(x, y, R0 * 2.1, R0 * .38, -.25, 0, TAU); ctx.stroke();
   }
   ctx.globalAlpha = 1;
+}
+const auroraCache = new Map();
+function auroraStrip(col) {
+  let c = auroraCache.get(col); if (c) return c;
+  c = document.createElement('canvas'); c.width = 2; c.height = 128; const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, 0, 128); gr.addColorStop(0, hexA(col, 0)); gr.addColorStop(.8, hexA(col, .9)); gr.addColorStop(1, hexA(col, 0));
+  g.fillStyle = gr; g.fillRect(0, 0, 2, 128); auroraCache.set(col, c); return c;
 }
 function worldTransform() {
   const sx = G.shake > 0 ? rnd(-G.shake, G.shake) : 0, sy = G.shake > 0 ? rnd(-G.shake, G.shake) : 0;
@@ -2567,6 +2573,7 @@ function drawPlanet(f) {
 function drawBlackHole(f) {
   const t = G.time;
   glow(f.x, f.y, f.r * 9, '#ffb07a', .12);
+  ctx.setLineDash([10 * PX, 16 * PX]); ctx.beginPath(); ctx.arc(f.x, f.y, 360, -t * .1, -t * .1 + TAU); gstroke('#ff8a5a', 1.2 * PX, .3); ctx.setLineDash([]);
   for (let k = 0; k < 4; k++) { ctx.beginPath(); ctx.ellipse(f.x, f.y, f.r * (2 + k * .55), f.r * (.6 + k * .18), t * (.3 - k * .05) , 0, TAU); gstroke(k % 2 ? '#ffd27a' : '#ff8a5a', (2.6 - k * .4) * PX, .5 - k * .08); }
   ctx.beginPath(); ctx.arc(f.x, f.y, f.r * 1.15, 0, TAU); gstroke('#ffe9c8', 2.5 * PX, .9);
   ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, TAU); ctx.fill(); ctx.globalCompositeOperation = 'lighter';
@@ -2851,7 +2858,7 @@ function showTitle() {
       <div class="center tiny dim" style="margin-top:12px">${meta.runs ? `${meta.runs} pilot${meta.runs > 1 ? 's' : ''} have flown · furthest ${fmtDist(meta.best.dist)}` : 'Every pilot is lost eventually. What they leave behind is not.'}</div>
     </div>`, 'ov clear');
 }
-ACT.continue = () => { if (loadRun()) startPlay(false); else showTitle(); };
+ACT.continue = () => { goFullscreen(); keepAwake(); if (loadRun()) startPlay(false); else showTitle(); };
 ACT.title = () => { if (run && (G.state === 'pause') && !run.dead) saveRun(); run = null; W = null; showTitle(); };
 ACT.newpilot = () => {
   if (hasRunSave()) {
@@ -2886,7 +2893,15 @@ ACT.rename = () => { NP.name = pilotName(); showNewPilot(); };
 ACT.pickhull = d => { NP.hull = d.h; showNewPilot(); };
 ACT.pickw = d => { NP.weapon = d.w; showNewPilot(); };
 ACT.picks = d => { NP.special = d.w; showNewPilot(); };
-ACT.launch = () => { closeUI(); newRun({ name: NP.name, hull: NP.hull, weapon: NP.weapon, special: NP.special }); NP.name = null; };
+let wakeLock = null;
+async function keepAwake() { try { if ('wakeLock' in navigator && !document.hidden) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) { } }
+function goFullscreen() {
+  const standalone = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone;
+  const el = document.documentElement;
+  if (!standalone && matchMedia('(pointer: coarse)').matches && el.requestFullscreen && !document.fullscreenElement) el.requestFullscreen({ navigationUI: 'hide' }).catch(() => { });
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && run && G.state !== 'title') keepAwake(); });
+ACT.launch = () => { goFullscreen(); keepAwake(); closeUI(); newRun({ name: NP.name, hull: NP.hull, weapon: NP.weapon, special: NP.special }); NP.name = null; };
 
 /* ---- help ---- */
 ACT.help = () => ui('help', `<div class="box"><div class="hd"><h2>How to play</h2></div><div class="scroll small">
@@ -3097,8 +3112,10 @@ ACT.unmod = d => { const m = run.slots[d.t][+d.i]; if (!m) return; run.slots[d.t
 ACT.instmod = d => {
   const m = run.inv[+d.i]; if (!m) return; const type = MODS[m.id].slot;
   run.inv.splice(+d.i, 1);
-  let i = freeSlot(type);
-  if (i < 0) { const same = run.slots[type].findIndex(x => x && x.id === m.id); i = same >= 0 ? same : 0; run.inv.push(run.slots[type][i]); run.slots[type][i] = null; }
+  const dup = type === 'weapon' ? run.slots[type].findIndex(x => x && x.id === m.id) : -1;
+  let i = dup >= 0 ? dup : freeSlot(type);
+  if (i < 0) i = 0;
+  if (run.slots[type][i]) { run.inv.push(run.slots[type][i]); run.slots[type][i] = null; }
   run.slots[type][i] = m; if (type === 'weapon') run.wl[m.id] = Math.max(1, run.wl[m.id] || 0);
   recomputeStats(); renderDock();
 };
@@ -3106,8 +3123,9 @@ ACT.sellmod = d => { const m = run.inv[+d.i]; if (!m) return; const p = Math.rou
 ACT.buymod = d => {
   const o = stState(D.s), m = o.shop[+d.i]; if (!m || run.credits < m.price) return sfx('deny');
   run.credits -= m.price; o.shop.splice(+d.i, 1);
-  const mm = { id: m.id, tier: m.tier }, type = MODS[m.id].slot, same = run.slots[type].findIndex(x => x && x.id === m.id && x.tier < m.tier);
-  if (same >= 0) { run.inv.push(run.slots[type][same]); run.slots[type][same] = mm; D.msg = [`Installed ${modLabel(mm)}. Old module stored.`]; }
+  const mm = { id: m.id, tier: m.tier }, type = MODS[m.id].slot, sameAny = type === 'weapon' || type === 'special' ? run.slots[type].findIndex(x => x && x.id === m.id) : -1, same = run.slots[type].findIndex(x => x && x.id === m.id && x.tier < m.tier);
+  if (sameAny >= 0 && run.slots[type][sameAny].tier >= m.tier) { run.inv.push(mm); D.msg = [`You already run a ${modLabel(run.slots[type][sameAny])}. ${modLabel(mm)} stored.`]; }
+  else if (same >= 0) { run.inv.push(run.slots[type][same]); run.slots[type][same] = mm; D.msg = [`Installed ${modLabel(mm)}. Old module stored.`]; }
   else if (installMod(type, mm)) D.msg = [`Installed ${modLabel(mm)}.`];
   else { run.inv.push(mm); D.msg = [`${modLabel(mm)} stored. Swap it in from Stored modules.`]; }
   recomputeStats(); sfx('coin'); renderDock();
