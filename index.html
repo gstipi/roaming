@@ -842,7 +842,7 @@ function findTarget(e) {
   const S = run.ship; let best = null;
   let bd = Math.pow(e.K.aggro || (e.K.boss ? 1800 : e.hunt ? 1600 : 950), 2);
   if (isHostileP(e)) {
-    const q = run.artifacts.includes('quiet') ? .56 : 1;
+    const q = (run.artifacts.includes('quiet') ? .56 : 1) * (W.veiled && !e.K.boss ? .3 : 1);
     if (W.decoy) { const d = dist2(e.x, e.y, W.decoy.x, W.decoy.y); if (d < bd) { best = W.decoy; bd = d; } }
     else { const d = dist2(e.x, e.y, S.x, S.y) / q; if (d < bd || e.K.boss) { best = S; bd = d * q; } }
   }
@@ -1574,7 +1574,7 @@ function updateFeatures(dt) {
   for (const f of W.feats) {
     const d2 = dist2(S.x, S.y, f.x, f.y);
     switch (f.t) {
-      case 'neb': if (d2 < f.r * f.r * .7) { nebK = Math.max(nebK, 1 - Math.sqrt(d2) / f.r); W.nebCol = f.col; if (f.kind === 'slow') W.inNebSlow = true; if (f.kind === 'veil') W.veiled = true; } break;
+      case 'neb': if (d2 < f.r * f.r * .7) { nebK = Math.max(nebK, 1 - Math.sqrt(d2) / f.r); W.nebCol = f.col; if (f.kind === 'slow') W.inNebSlow = true; if (f.kind === 'veil') { W.veiled = true; if (!f.seen) { f.seen = 1; toast('A veil nebula. Enemies will struggle to see you here.', f.col); } } if (f.kind === 'slow' && !f.seen) { f.seen = 1; toast('Thick nebula. Your engines strain.', f.col); } } break;
       case 'haz': if (d2 < f.r * f.r) W.inHaz = f.kind; break;
       case 'anom':
         if (f.kind === 'slow') W.slowZone = true;
@@ -3405,7 +3405,19 @@ function step(rdt) {
 function render() {
   drawBackground();
   if (run && W && G.state !== 'title') { drawWorld(); drawScreenFx(); drawHud(); }
-  else drawScreenFx();
+  else { drawTitleScene(); drawScreenFx(); }
+}
+
+function drawTitleScene() {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.globalCompositeOperation = 'lighter';
+  const t = G.time, m = Math.max(VW, VH);
+  const blobs = [['#2a6cff', .22, .3, .55], ['#b05cff', .75, .62, .5], ['#24d0c0', .5, .85, .45], ['#ff4fa0', .85, .18, .3]];
+  for (const [c, x, y, r] of blobs) { const px = (x + Math.sin(t * .03 + x * 9) * .04) * VW, py = (y + Math.cos(t * .025 + y * 7) * .04) * VH; ctx.globalAlpha = .16; ctx.drawImage(glowSprite(c), px - m * r, py - m * r, m * r * 2, m * r * 2); }
+  // a lone ship drifting across
+  const ph = (t * .018) % 1.3, sx = lerp(-.1, 1.1, ph) * VW, sy = VH * (.78 - ph * .18);
+  ctx.globalAlpha = .7; ctx.drawImage(glowSprite('#7fd7ff'), sx - 30, sy - 30, 60, 60);
+  for (let i = 1; i < 18; i++) { ctx.globalAlpha = .35 * (1 - i / 18); ctx.drawImage(glowSprite('#7fd7ff'), sx - i * 9 - 4, sy + i * 1.4 - 4, 8, 8); }
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
 }
 
 /* ============================== BOOT ============================== */
