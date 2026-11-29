@@ -241,6 +241,7 @@ const TREE = [
   { id: 'x_codex',  br: 'Mysteries', name: 'Codex of Forms', desc: 'Reveal evolution recipes in the Codex.', cost: 25, max: 1 },
   { id: 'x_choir',  br: 'Mysteries', name: 'Choir Communion', desc: 'The Choir leaves you be in the Inner Reach and the Frontier.', cost: 80, max: 1, req: 'x_codex' },
 ];
+for (const n of TREE) n.cost *= 2;
 const TREE_BY = Object.fromEntries(TREE.map(n => [n.id, n]));
 
 const LORE = [
@@ -764,7 +765,7 @@ function genRunTargets(seed) {
 
 /* ============================== CHUNK STREAMING ============================== */
 function freshWorld() {
-  W = { chunks: new Map(), rocks: [], feats: [], ents: [], proj: [], picks: [], fx: [], beams: [], arcs: [], stations: [], drones: [], ally: [], tStation: 0, tSpawn: 6, tNpc: 4, tEvent: rnd(140, 240), tension: 0, recovery: 0, events: [], decoy: null, gwell: null, lanceT: 0, lanceOn: 0, lanceTgt: null, starlanceT: 6, starlanceOn: 0, starA: 0, giantT: rnd(240, 420), scanFx: null, fight: 0, lastFight: 0, spectacle: null, pendingLevels: 0, oreGain: {}, wst: {}, pickN: 0, shDelay: 0, beamRT: 0, hostiles: [], ring: 0, salvaging: null, boostT: 0, slowed: 0, thrust: 0, mining: 0, nebK: 0, wakeT: 0, fireworks: 0, undockBlock: null, nearStation: null, dock: null, bot: null };
+  W = { chunks: new Map(), rocks: [], feats: [], ents: [], proj: [], picks: [], fx: [], beams: [], arcs: [], stations: [], drones: [], ally: [], tStation: 0, tSpawn: 6, tNpc: 4, tEvent: rnd(140, 240), tension: 0, recovery: 0, events: [], decoy: null, gwell: null, lanceT: 0, lanceOn: 0, lanceTgt: null, starlanceT: 6, starlanceOn: 0, starA: 0, giantT: rnd(240, 420), scanFx: null, fight: 0, lastFight: 0, spectacle: null, oreGain: {}, wst: {}, pickN: 0, shDelay: 0, beamRT: 0, hostiles: [], ring: 0, salvaging: null, boostT: 0, slowed: 0, thrust: 0, mining: 0, nebK: 0, wakeT: 0, fireworks: 0, undockBlock: null, nearStation: null, dock: null, bot: null };
   PART.length = 0; FLOAT.length = 0;
 }
 function updateChunks() {
@@ -809,8 +810,8 @@ const KINDS = {
   patrol:      { fac: 'militia', name: 'Concord Patrol',    hp: 150, r: 15, spd: 270, acc: 2,   dmg: 7,  cd: 1.1, range: 470, ai: 'patrol', col: '#6cc8ff', shape: 'dart', npc: 1, xp: 12, cr: 15 },
   whale:       { fac: 'fauna',   name: 'Star Whale',        hp: 9999, r: 60, spd: 75, acc: .3, ai: 'whale', col: '#9fd8ff', shape: 'whale', passive: 1, ghost: 1 },
   leviathan:   { fac: 'fauna',   name: 'The Leviathan',     hp: 3000, r: 42, spd: 230, acc: 1.1, dmg: 18, cd: 6, ai: 'leviathan', xp: 400, cr: 800, col: '#7ff0ff', shape: 'levhead', boss: 1, hostile: 1, contact: 1 },
-  matriarch:   { fac: 'choir',   name: 'Choir Matriarch',   hp: 2800, r: 58, spd: 110, acc: .8, dmg: 8, cd: 3, ai: 'matriarch', xp: 400, cr: 600, col: '#e07bff', shape: 'matriarch', boss: 1 },
-  dread:       { fac: 'redwake', name: 'Red Wake Dreadnought', hp: 3400, r: 70, spd: 95, acc: .6, dmg: 9, cd: 2.2, ai: 'dread', xp: 450, cr: 1500, col: '#ff5a4a', shape: 'dread', boss: 1 },
+  matriarch:   { fac: 'choir',   name: 'Choir Matriarch',   hp: 2800, r: 58, spd: 110, acc: .8, dmg: 8, cd: 3, ai: 'matriarch', xp: 400, cr: 600, col: '#e07bff', shape: 'matriarch', boss: 1, hostile: 1 },
+  dread:       { fac: 'redwake', name: 'Red Wake Dreadnought', hp: 3400, r: 70, spd: 95, acc: .6, dmg: 9, cd: 2.2, ai: 'dread', xp: 450, cr: 1500, col: '#ff5a4a', shape: 'dread', boss: 1, hostile: 1 },
   warden:      { fac: 'ancient', name: 'The Warden',        hp: 5200, r: 82, spd: 60, acc: .5, dmg: 11, cd: 2, ai: 'warden', xp: 1200, cr: 3000, col: '#ffe9a8', shape: 'warden', boss: 1, hostile: 1 },
 };
 const PL_R = 15;
@@ -818,6 +819,7 @@ const communion = () => lv('x_choir') && W && W.ring <= 1;
 function facHostileP(f) {
   if (f === 'fauna') return false; if (f === 'ancient') return true;
   if (f === 'choir') return !communion();
+  if (f === 'militia' && (run.rep.redwake || 0) > 0) return true;
   return (run.rep[f] || 0) < -40;
 }
 function isHostileP(e) {
@@ -1035,6 +1037,7 @@ function damageEnt(e, dmg, src, o = {}) {
 }
 function killEnt(e, byP) {
   if (e.dead) return; e.dead = 1;
+  if (e === G.boss) { G.boss = null; if (!byP) { toast(`${e.K.name} falls to other hands.`, e.K.col, 4); if (e.k === 'warden') run.anomaly.wardenDead = true; } }
   const big = e.K.boss || e.k === 'nest';
   burst(e.x, e.y, big ? 90 : 22 + e.r, e.K.col, big ? 420 : 240, big ? 1.4 : .8, big ? 3.5 : 2.4);
   burst(e.x, e.y, 10, '#ffffff', 120, .4, 2);
@@ -1077,6 +1080,8 @@ function repAdd(f, v, quiet) {
   if (!quiet && Math.abs(v) >= 1) toast(`${FACTIONS[f].name} ${v > 0 ? '+' : ''}${Math.round(v)}`, v > 0 ? '#8affc1' : '#ff8a8a', 2.2);
   if (before >= -40 && run.rep[f] < -40) toast(`${FACTIONS[f].name} now considers you hostile.`, '#ff6a6a', 4);
   if (before < -40 && run.rep[f] >= -40) toast(`${FACTIONS[f].name} no longer hunts you.`, '#8affc1', 4);
+  if (f === 'redwake' && before <= 0 && run.rep[f] > 0) toast('The Red Wake calls you kin. The Militia now hunts you.', '#ff6a6a', 5);
+  if (f === 'redwake' && before > 0 && run.rep[f] <= 0) toast('The Militia no longer treats you as a pirate.', '#8affc1', 4);
 }
 
 /* ============================== PROJECTILES ============================== */
@@ -1191,6 +1196,7 @@ function recomputeStats() {
   };
   const S = run.ship;
   S.hull = Math.min(S.hull, ST.maxHull); S.shield = Math.min(S.shield, ST.maxShield);
+  if (W && !installed('lance')) { W.lanceOn = 0; W.starlanceOn = 0; }
   checkEvolutions();
 }
 const cargoUsed = () => { let n = 0; for (const k in run.cargo) n += run.cargo[k]; return n; };
@@ -1209,7 +1215,7 @@ function applyGravity(o, dt, isP) {
       const d2 = dist2(o.x, o.y, f.x, f.y); if (d2 > 1800 * 1800) continue;
       const d = Math.sqrt(d2) || 1, a = Math.min(2600, 6.5e7 / d2);
       o.vx += (f.x - o.x) / d * a * dt; o.vy += (f.y - o.y) / d * a * dt;
-      if (d < f.r * .85) { if (isP) die('the event horizon', 'Crossed the event horizon of a black hole.'); else if (o.K && !o.K.boss) { o.dead = 1; burst(o.x, o.y, 20, '#ffffff', 200, .6); } }
+      if (d < f.r * .85) { if (isP) lethal('the event horizon', 'Crossed the event horizon of a black hole.', f); else if (o.K && !o.K.boss) { burst(o.x, o.y, 20, '#ffffff', 200, .6); killEnt(o, false); } }
     }
   }
 }
@@ -1268,12 +1274,17 @@ function damagePlayer(amount, src) {
   if (S.shield > 0) { const a = Math.min(S.shield, amount); S.shield -= a; amount -= a; sfx('shield'); W.shHit = 1; }
   if (amount > 0) { S.hull -= amount; sfx('hull'); shake(5 + amount * .3); G.flash = .3; G.flashCol = '#ff4040'; haptic(25); }
   run.lastHit = src;
-  if (S.hull <= 0) {
-    if (run.cards.secondwind && !run.secondWind) { run.secondWind = true; S.hull = ST.maxHull * .35; S.shield = ST.maxShield; G.invuln = 2.5; banner('Second Wind', 'Your ship refuses to die.', '#ffd27a'); ring(S.x, S.y, 20, 500, 1, '#ffd27a', 6); sfx('emp'); }
-    else die(src);
-  }
+  if (S.hull <= 0) lethal(src);
 }
-function hullDamageDirect(v, src) { if (G.invuln > 0) return; run.ship.hull -= v; run.lastHit = src; if (run.ship.hull <= 0) die(src); }
+function lethal(src, detail, eject) {
+  const S = run.ship;
+  if (run.cards.secondwind && !run.secondWind) {
+    run.secondWind = true; S.hull = ST.maxHull * .35; S.shield = ST.maxShield; S.hazard = 1; G.invuln = 2.5;
+    if (eject) { const a = Math.atan2(S.y - eject.y, S.x - eject.x); S.x = eject.x + Math.cos(a) * 900; S.y = eject.y + Math.sin(a) * 900; S.vx = Math.cos(a) * 400; S.vy = Math.sin(a) * 400; }
+    banner('Second Wind', 'Your ship refuses to die.', '#ffd27a'); ring(S.x, S.y, 20, 500, 1, '#ffd27a', 6); sfx('emp');
+  } else die(src, detail);
+}
+function hullDamageDirect(v, src) { if (G.invuln > 0) return; run.ship.hull -= v; run.lastHit = src; if (run.ship.hull <= 0) lethal(src); }
 
 /* ============================== WEAPONS ============================== */
 function pickTarget(range) {
@@ -1439,7 +1450,7 @@ function dropArtifact(x, y) {
 function gainXP(v) {
   run.xp += v * ST.xpMult;
   let need = xpNeed(run.level);
-  while (run.xp >= need) { run.xp -= need; run.level++; W.pendingLevels++; need = xpNeed(run.level); }
+  while (run.xp >= need) { run.xp -= need; run.level++; run.pendingLevels++; need = xpNeed(run.level); }
 }
 const xpNeed = l => Math.floor(12 * Math.pow(l, 1.3) + 12);
 function updatePicks(dt) {
@@ -1472,15 +1483,16 @@ function collect(p) {
     case 'rep': S.hull = Math.min(ST.maxHull, S.hull + ST.maxHull * p.v); floater(S.x, S.y - 24, 'Hull repaired', '#8affc1'); sfx('pickup', { n: 9 }); break;
     case 'mod': run.inv.push(p.item); toast(`Salvaged module: ${MODS[p.item.id].name} ${romanTier(p.item.tier)} (install at a station)`, '#a8f4ff', 4); sfx('coin'); break;
     case 'art': addArtifact(p.item); break;
-    case 'shard': gainShard(); break;
+    case 'shard': if (p.sid != null) run.looseShards = run.looseShards.filter(l => l.id !== p.sid); gainShard(); break;
     case 'echo': run.bonusEchoes = (run.bonusEchoes || 0) + p.v; floater(S.x, S.y - 24, '+' + p.v + ' Echoes', '#c78bff'); break;
   }
 }
 function addArtifact(id) {
   if (run.artifacts.includes(id)) return;
-  run.artifacts.push(id); meta.codex.arts[id] = 1;
+  run.artifacts.push(id); meta.codex.arts[id] = 1; if (id === 'vault') run.rerolls += 2;
   banner(ARTIFACTS[id].name, ARTIFACTS[id].desc, '#ffd27a', 5); sfx('shard'); recomputeStats();
 }
+function dropShard(x, y) { const ls = { x, y, id: Math.floor(rnd(1e9)) }; run.looseShards.push(ls); W.picks.push({ kind: 'shard', x, y, vx: 0, vy: 0, v: 1, t: 0, life: 1e9, sid: ls.id }); }
 function gainShard() {
   run.shards++; sfx('shard'); haptic([30, 40, 30]);
   ring(run.ship.x, run.ship.y, 20, 700, 1.6, '#ffe9a8', 6); G.white = .5;
@@ -1591,7 +1603,7 @@ function updateFeatures(dt) {
         if (d2 < 1000 * 1000 && !f.done) {
           f.done = true; markDiff(f.ck, 'bh');
           for (let i = 0; i < 9; i++) { const a = i / 9 * TAU, rr = f.r * 3.4; drop('ore', f.x + Math.cos(a) * rr, f.y + Math.sin(a) * rr, { item: 'aether', v: 1, life: 400 }); }
-          if (run.shards < 7 && rnd() < .4) W.picks.push({ kind: 'shard', x: f.x + f.r * 3.8, y: f.y, vx: 0, vy: 0, v: 1, t: 0, life: 9999 });
+          if (run.shards < 7 && rnd() < .4) dropShard(f.x + f.r * 3.8, f.y);
           if (rnd() < .3) dropArtifact(f.x - f.r * 3.6, f.y);
           toast('Something glitters on the accretion edge.', '#ffe9a8');
         }
@@ -1641,7 +1653,8 @@ function updateFeatures(dt) {
   const A = run.anomaly, da2 = dist2(S.x, S.y, A.x, A.y);
   if (da2 < 9000 * 9000 && !A.known) { A.known = true; banner('The Anomaly', 'It fills the sky ahead.', '#ffe9a8', 5); }
   if (da2 < 1900 * 1900) {
-    if (run.shards >= 7 && !A.open) { A.open = true; G.white = .8; sfx('alarm'); sfx('shard'); banner('The Door Opens', 'Something ancient stands in the way.', '#ffe9a8', 6); const w = spawnEnt('warden', A.x + 400, A.y, { lvl: levelAt(A.x, A.y) }); G.boss = w; }
+    if (run.shards >= 7 && !A.open) { A.open = true; G.white = .8; sfx('alarm'); sfx('shard'); banner('The Door Opens', 'Something ancient stands in the way.', '#ffe9a8', 6); G.boss = spawnEnt('warden', A.x + 400, A.y, { lvl: levelAt(A.x, A.y) }); }
+    else if (A.open && !A.wardenDead && !run.ascended && !G.boss) { G.boss = spawnEnt('warden', A.x + 400, A.y, { lvl: levelAt(A.x, A.y) }); toast('The Warden still stands.', '#ffe9a8'); }
     else if (run.shards < 7 && G.time - (W.sealT || -99) > 10) { W.sealT = G.time; toast(`The Anomaly is sealed. ${run.shards}/7 shards resonate.`, '#ffe9a8', 4); }
     if (A.open && !run.ascended && da2 < 110 * 110) { endingSequence(G.boss && !G.boss.dead ? 'bypass' : 'defeat'); }
   }
@@ -1805,12 +1818,12 @@ function spawnGiant(k) {
   return e;
 }
 function bossKilled(e) {
-  run.giants++; G.boss = null;
+  run.giants++; G.boss = null; if (e.k === 'warden') run.anomaly.wardenDead = true;
   const lf = 1 + (e.lvl - 1) * .3;
   for (let i = 0; i < 8; i++) drop('cr', e.x, e.y, { v: Math.round(e.K.cr * lf / 8) });
   for (let i = 0; i < 10; i++) drop('ore', e.x, e.y, { item: R.pick(['aether', 'voidglass', 'aether']), v: 1 });
   drop('echo', e.x, e.y, { v: e.k === 'warden' ? 60 : 20 });
-  if (e.k !== 'warden' && run.shards + W.picks.filter(p => p.kind === 'shard').length < 7 && (run.giantShards || 0) < 3) { run.giantShards = (run.giantShards || 0) + 1; W.picks.push({ kind: 'shard', x: e.x, y: e.y, vx: 0, vy: 0, v: 1, t: 0, life: 9999 }); }
+  if (e.k !== 'warden' && run.shards + W.picks.filter(p => p.kind === 'shard').length < 7 && (run.giantShards || 0) < 3) { run.giantShards = (run.giantShards || 0) + 1; dropShard(e.x, e.y); }
   if (e.k === 'leviathan' && !run.artifacts.includes('heart')) drop('art', e.x, e.y, { item: 'heart' });
   if (e.k === 'matriarch' && !run.artifacts.includes('crown')) drop('art', e.x, e.y, { item: 'crown' });
   if (e.k === 'dread' && !run.artifacts.includes('ledger')) drop('art', e.x, e.y, { item: 'ledger' });
@@ -1951,9 +1964,11 @@ function itemPrice(s, k, buying) {
   return Math.max(1, Math.round(buying ? p * 1.12 / (repM * ST.price) : p * .88 * repM * ST.price * ST.sell));
 }
 function canSellHere(s, k) { if (k === 'crate') return false; if (k === 'contraband') return s.type === 'pirate'; return s.type !== 'relay' && s.type !== 'fort' || !!ORES[k]; }
+function sellPrice(s, k) { const sp = itemPrice(s, k, false); return (SELLS[s.type] || []).includes(k) ? Math.max(1, Math.min(sp, itemPrice(s, k, true) - 1)) : sp; }
 function sellItem(s, k, n) {
   n = Math.min(n, Math.floor(run.cargo[k] || 0)); if (n <= 0) return 0;
-  const p = itemPrice(s, k, false) * n; addCargo(k, -n); run.credits += p; run.banked += p;
+  const p = sellPrice(s, k) * n; addCargo(k, -n); run.credits += p;
+  if (ORES[k] || !(SELLS[s.type] || []).includes(k)) run.banked += p;
   if (ORES[k] && s.fac === 'ore') repAdd('ore', n * .05, true);
   if (k === 'contraband') repAdd('redwake', n * .6, true);
   return p;
@@ -1987,7 +2002,7 @@ function tryDock(s) {
     return;
   }
   const fac = s.fac;
-  if (fac && s.type !== 'pirate' && (run.rep[fac] || 0) < -40) {
+  if (fac && s.type !== 'pirate' && s.type !== 'haven' && facHostileP(fac)) {
     if (G.time - (W.denyT || -99) > 6) { W.denyT = G.time; toast(`${s.name} refuses to let you dock. (${FACTIONS[fac].name} hostile)`, '#ff6a6a'); sfx('deny'); }
     W.undockBlock = s.id; return;
   }
@@ -2017,7 +2032,7 @@ const maxContracts = () => 2 + lv('c_slot');
 const raidActive = kind => run.contracts.some(c => c.type === 'raid');
 function genContracts(s) {
   const o = stState(s);
-  if (run.t - o.conT < 360 && o.con.length) return;
+  if (run.t - o.conT < 360) return;
   o.conT = run.t; o.con = [];
   const rg = R, ring = s.ring, mult = 1 + ring * .75, n = s.type === 'haven' ? 4 : 3;
   const fac = s.fac;
@@ -2035,13 +2050,13 @@ function genContracts(s) {
       const ore = rg.pick(Object.keys(ORE_MIX[Math.min(3, ring)]).filter(k => ORE_MIX[Math.min(3, ring)][k] > .1)), need = rg.i(8, 22);
       c = { type: 'quota', item: ore, need, to: s.id, title: `Ore quota: ${ORES[ore].name}`, desc: `Deliver ${need} ${ORES[ore].name} to ${s.name}.`, reward: Math.round(need * ORES[ore].val * 1.9 + 40 * mult), rep: 5 };
     } else if (t === 'delivery') {
-      const ds = near(3500, 16000, x => x.type !== 'pirate'); if (!ds.length) continue; const d = rg.pick(ds), need = rg.i(4, 10);
+      const ds = near(3500, 16000, x => x.type !== 'pirate' && x.type !== 'relay'); if (!ds.length) continue; const d = rg.pick(ds), need = rg.i(4, 10);
       c = { type: 'delivery', item: 'crate', need, to: d.id, give: need, title: `Delivery to ${d.name}`, desc: `Carry ${need} sealed crates to ${d.name} (${fmtDist(dist(s.x, s.y, d.x, d.y))}).`, reward: Math.round(need * 22 * mult + dist(s.x, s.y, d.x, d.y) * .035), rep: 5 };
     } else if (t === 'smuggle') {
       const ds = near(4000, 22000, x => x.type === 'pirate'); if (!ds.length) continue; const d = rg.pick(ds), need = rg.i(3, 7);
       c = { type: 'delivery', item: 'contraband', need, to: d.id, give: need, title: `Smuggle to ${d.name}`, desc: `Run ${need} contraband to ${d.name}. Militia may confiscate it.`, reward: Math.round(need * 70 * mult + dist(s.x, s.y, d.x, d.y) * .05), rep: 6 };
     } else if (t === 'escort') {
-      const ds = near(3500, 12000, x => x.type !== 'pirate'); if (!ds.length) continue; const d = rg.pick(ds);
+      const ds = near(3500, 12000, x => x.type !== 'pirate' && x.type !== 'relay'); if (!ds.length) continue; const d = rg.pick(ds);
       c = { type: 'escort', to: d.id, from: s.id, title: `Escort to ${d.name}`, desc: `A Free Trader departs with you. Keep it alive until it docks at ${d.name}.`, reward: Math.round(260 * mult + dist(s.x, s.y, d.x, d.y) * .04), rep: 7, fac2: 'traders' };
     } else if (t === 'salvage') {
       const a = rnd(TAU), d = rnd(2500, 7000);
@@ -2060,11 +2075,11 @@ function acceptContract(s, c) {
   if (c.give) addCargo(c.item, c.give);
   if (c.to) { const t = stationById(c.to); if (t) knowStation(t); }
   if (c.type === 'escort') c.pend = 1;
-  if (c.type === 'raid') for (const e of W.ents) if (e.k === 'trader' || e.k === 'miner') e.mark = 1;
+  if (c.type === 'raid') for (const e of W.ents) if ((e.k === 'trader' || e.k === 'miner') && !e.escort) e.mark = 1;
   run.contracts.push(c); sfx('ui'); return null;
 }
 function payContract(c, where) {
-  run.credits += c.reward; repAdd(c.fac, c.rep); if (c.fac2) repAdd(c.fac2, 3, true);
+  run.credits += c.reward; run.banked += c.reward; repAdd(c.fac, c.rep); if (c.fac2) repAdd(c.fac2, 3, true);
   if (c.type === 'raid') { repAdd('traders', -6); repAdd('ore', -4); repAdd('militia', -6); }
   if (c.type === 'delivery' && c.item === 'contraband') repAdd('militia', -2, true);
   run.contractsDone++; run.contracts.splice(run.contracts.indexOf(c), 1);
@@ -2141,7 +2156,7 @@ function newRun(o) {
     inv: [], wl: {}, up: {}, cards: {}, evos: {}, level: 1, xp: 0, rerolls: 1 + lv('x_reroll') + (0), credits: 150 + lv('c_credits') * 150, banked: 0,
     cargo: {}, artifacts: [], shards: 0, rep: {}, contracts: [], stn: {}, diff: {}, explored: {}, known: { st: {}, worm: {}, wreck: {}, bh: {}, planet: {} }, lore: [],
     kills: 0, killsBy: {}, maxDist: 0, giants: 0, contractsDone: 0, legacyFound: false, secondWind: false, ascended: false, waypoint: null,
-    anomaly: tg.anomaly, beacons: tg.beacons, legacy: null, cd: { boost: 0, scan: 0, spec: 0 }, stats: { rocks: 0, scans: 0, wrecks: 0, warps: 0 }, bonusEchoes: 0,
+    anomaly: tg.anomaly, beacons: tg.beacons, legacy: null, cd: { boost: 0, scan: 0, spec: 0 }, stats: { rocks: 0, scans: 0, wrecks: 0, warps: 0 }, bonusEchoes: 0, pendingLevels: 0, looseShards: [],
   };
   for (const f in FACTIONS) run.rep[f] = FACTIONS[f].start;
   run.slots.weapon[0] = { id: o.weapon || 'pulse', tier: 1 }; run.wl[o.weapon || 'pulse'] = 1;
@@ -2171,7 +2186,7 @@ const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 function calcEchoes() {
   const b = [];
   const add = (l, v) => { v = Math.floor(v); if (v > 0) b.push([l, v]); };
-  add('Banked trade', run.banked / 200); add('Deepest reach', run.maxDist / 2000); add('Level reached', run.level);
+  add('Banked trade', run.banked / 250); add('Deepest reach', run.maxDist / 2000); add('Level reached', run.level);
   add('Artifacts', run.artifacts.length * 5); add('Resonant shards', run.shards * 15); add('Giants felled', run.giants * 25);
   add('Contracts', run.contractsDone * 3); add('Log fragments', run.lore.length * 2); if (run.legacyFound) add('Legacy recovered', 10);
   add('Echoes gathered', run.bonusEchoes || 0); if (run.ascended) add('Ascension', 150);
@@ -2859,7 +2874,7 @@ function showTitle() {
     </div>`, 'ov clear');
 }
 ACT.continue = () => { goFullscreen(); keepAwake(); if (loadRun()) startPlay(false); else showTitle(); };
-ACT.title = () => { if (run && (G.state === 'pause') && !run.dead) saveRun(); run = null; W = null; showTitle(); };
+ACT.title = () => { if (run && !run.dead && G.state !== 'title') saveRun(); run = null; W = null; showTitle(); };
 ACT.newpilot = () => {
   if (hasRunSave()) {
     ui('confirm', `<div class="box"><div class="hd"><h2>Abandon pilot?</h2></div><div class="scroll"><p>Your current pilot is still out there. Starting over means they are lost to the Drift — their Echoes are counted and their wreck will wait for the next pilot.</p></div><div class="ft"><button class="btn" data-a="title">Keep them</button><button class="btn badb" data-a="abandon">Abandon</button></div></div>`);
@@ -3014,7 +3029,7 @@ function openLevelUp() {
   LV_CARDS = rollCards(3); renderLevelUp();
 }
 function renderLevelUp() {
-  ui('levelup', `<div class="sub" style="margin-bottom:4px;color:#8affc1">level ${run.level - W.pendingLevels + 1}</div>
+  ui('levelup', `<div class="sub" style="margin-bottom:4px;color:#8affc1">level ${run.level - run.pendingLevels + 1}</div>
     <h1 class="title" style="font-size:28px;margin-bottom:14px">CHOOSE</h1>
     <div class="cards">${LV_CARDS.map((c, i) => `<button class="card ${c.rar}" data-a="pickcard" data-i="${i}" style="animation-delay:${i * .07}s"><div class="k">${c.cat} · ${c.rar}</div><div class="n">${esc(c.name)}</div><div class="small dim">${esc(c.desc)}</div></button>`).join('')}</div>
     <div class="row" style="margin-top:14px;width:min(380px,100%)">
@@ -3026,8 +3041,8 @@ ACT.pickcard = d => { const c = LV_CARDS[+d.i]; if (!c) return; c.apply(); recom
 ACT.reroll = () => { if (run.rerolls <= 0) return; run.rerolls--; LV_CARDS = rollCards(3); renderLevelUp(); };
 ACT.skipcard = () => { run.credits += 30 * run.level; afterCard(); };
 function afterCard() {
-  W.pendingLevels--;
-  if (W.pendingLevels > 0) { LV_CARDS = rollCards(3); renderLevelUp(); return; }
+  run.pendingLevels--;
+  if (run.pendingLevels > 0) { LV_CARDS = rollCards(3); renderLevelUp(); return; }
   closeUI(); G.state = 'play'; G.invuln = Math.max(G.invuln, .8);
 }
 
@@ -3050,7 +3065,7 @@ ACT.dtab = d => { D.tab = d.t; D.msg = []; renderDock(); };
 ACT.undock = () => undock();
 function dockBank() {
   const s = D.s; let h = '<div class="sec">Ore in hold</div>', total = 0, any = false;
-  for (const k in ORES) { const n = Math.floor(run.cargo[k] || 0); if (!n) continue; any = true; const p = itemPrice(s, k, false); total += p * n;
+  for (const k in ORES) { const n = Math.floor(run.cargo[k] || 0); if (!n) continue; any = true; const p = sellPrice(s, k); total += p * n;
     h += `<div class="item"><div class="l"><span style="color:${ORES[k].col}">${ORES[k].name}</span> <span class="dim">×${n}</span><div class="dim small">${p} cr each</div></div><div class="r"><button class="btn xs" data-a="sell" data-k="${k}" data-n="${n}">Sell · ${p * n} cr</button></div></div>`; }
   if (!any) h += '<p class="dim small">No ore aboard. Fly near asteroids and your beams do the rest.</p>';
   else h += `<button class="btn pri" data-a="sellore">Sell all ore · ${total} cr</button>`;
@@ -3071,7 +3086,7 @@ function dockTrade() {
     if (GOODS[k].contract) continue;
     const have = Math.floor(run.cargo[k] || 0), canSell = canSellHere(s, k), canBuy = sells.includes(k);
     if (!canSell && !canBuy && !have) continue;
-    const bp = itemPrice(s, k, true), sp = itemPrice(s, k, false);
+    const bp = itemPrice(s, k, true), sp = sellPrice(s, k);
     h += `<div class="item"><div class="l"><span style="color:${GOODS[k].col}">${GOODS[k].name}</span> ${have ? `<span class="dim">×${have}</span>` : ''}<div class="dim small">${canBuy ? `buy ${bp}` : ''}${canBuy && canSell ? ' · ' : ''}${canSell ? `sell ${sp}` : ''}${!canSell ? 'not bought here' : ''}</div></div><div class="r">
       ${canBuy ? `<button class="btn xs" data-a="buyg" data-k="${k}" data-n="1">Buy 1</button><button class="btn xs" data-a="buyg" data-k="${k}" data-n="5">Buy 5</button>` : ''}
       ${canSell && have ? `<button class="btn xs" data-a="sell" data-k="${k}" data-n="1">Sell 1</button><button class="btn xs" data-a="sell" data-k="${k}" data-n="${have}">Sell all</button>` : ''}</div></div>`;
@@ -3091,7 +3106,7 @@ function dockContracts() {
   return h;
 }
 ACT.takec = d => { const o = stState(D.s), c = o.con.find(x => x.id === d.id); if (!c) return; const err = acceptContract(D.s, c); D.msg = err ? [err] : [`Accepted: ${c.title}`]; if (err) sfx('deny'); renderDock(); };
-ACT.dropc = d => { const c = run.contracts.find(x => x.id === d.id); if (!c) return; run.contracts.splice(run.contracts.indexOf(c), 1); if (c.give && c.item === 'crate') addCargo('crate', -Math.min(run.cargo.crate || 0, c.give)); repAdd(c.fac, -2, true); if (c.type === 'escort') { for (const e of W.ents) if (e.escort === c.id) e.escort = null; } if (!raidActive()) for (const e of W.ents) e.mark = 0; D.msg = ['Contract abandoned.']; renderDock(); };
+ACT.dropc = d => { const c = run.contracts.find(x => x.id === d.id); if (!c) return; run.contracts.splice(run.contracts.indexOf(c), 1); if (c.give) addCargo(c.item, -Math.min(run.cargo[c.item] || 0, c.give)); repAdd(c.fac, -2, true); if (c.type === 'escort') { for (const e of W.ents) if (e.escort === c.id) e.escort = null; } if (!raidActive()) for (const e of W.ents) e.mark = 0; D.msg = ['Contract abandoned.']; renderDock(); };
 function dockOutfit() {
   const s = D.s, o = stState(s);
   let h = '';
@@ -3137,7 +3152,7 @@ function dockRepair() {
     ${miss > .5 ? `<button class="btn pri" data-a="repair" ${run.credits < 1 ? 'disabled' : ''}>Repair ${run.credits >= cost ? 'fully' : 'what you can afford'} · ${Math.min(cost, run.credits)} cr</button>` : '<p class="good small">Hull is pristine.</p>'}
     <p class="small dim">Shields recharged and hazard meter reset for free.</p>`;
 }
-ACT.repair = () => { const s = D.s, S = run.ship, per = (1.4 + s.ring * .6) / ST.price, miss = ST.maxHull - S.hull; const pts = Math.min(miss, run.credits / per); run.credits -= Math.ceil(pts * per); S.hull += pts; sfx('dock'); renderDock(); };
+ACT.repair = () => { const s = D.s, S = run.ship, per = (1.4 + s.ring * .6) / ST.price, miss = ST.maxHull - S.hull; const pts = Math.min(miss, run.credits / per); run.credits = Math.max(0, run.credits - Math.ceil(pts * per)); S.hull = Math.min(ST.maxHull, S.hull + pts); sfx('dock'); renderDock(); };
 function dockLog() {
   let h = '<div class="sec">Standing</div>';
   for (const f in FACTIONS) { const r = run.rep[f]; h += `<div class="item"><div class="l" style="color:${FACTIONS[f].col}">${FACTIONS[f].name}</div><div class="r small ${r < -40 ? 'bad' : r < 0 ? 'warn' : 'good'}">${r > 0 ? '+' : ''}${Math.round(r)} ${r < -40 ? 'hostile' : r < 0 ? 'wary' : r > 40 ? 'allied' : 'neutral'}</div></div>`; }
@@ -3316,7 +3331,7 @@ function loadRun() {
     run = JSON.parse(s);
     if (!run || !run.ship || !HULLS[run.hull]) throw new Error('bad save');
     run.cd = run.cd || { boost: 0, scan: 0, spec: 0 }; run.stats = run.stats || { rocks: 0, scans: 0, wrecks: 0, warps: 0 };
-    run.evos = run.evos || {}; run.inv = run.inv || []; run.known = Object.assign({ st: {}, worm: {}, wreck: {}, bh: {}, planet: {} }, run.known || {});
+    run.evos = run.evos || {}; run.inv = run.inv || []; run.pendingLevels = run.pendingLevels || 0; run.looseShards = run.looseShards || []; run.known = Object.assign({ st: {}, worm: {}, wreck: {}, bh: {}, planet: {} }, run.known || {});
     stationCache.clear(); freshWorld(); recomputeStats();
     return true;
   } catch (e) { try { localStorage.removeItem(RUN_KEY); } catch (_) { } run = null; return false; }
@@ -3336,6 +3351,7 @@ function startPlay(isNew) {
   } else {
     banner('Welcome back', `${run.pilot} · ${RINGS[W.ring].name}`, '#7fd7ff', 4);
     for (const c of run.contracts) if (c.type === 'escort' && !c.pend) spawnEscort(c);
+    for (const l of run.looseShards) W.picks.push({ kind: 'shard', x: l.x, y: l.y, vx: 0, vy: 0, v: 1, t: 0, life: 1e9, sid: l.id });
   }
   saveRun();
 }
@@ -3371,7 +3387,7 @@ function update(dt) {
   if (W.tut && W.tut.length && run.t > W.tut[0][0]) toast(W.tut.shift()[1], '#d8ecff', 5);
   if (run.waypoint && dist2(S.x, S.y, run.waypoint.x, run.waypoint.y) < 250 * 250) { run.waypoint = null; toast('Waypoint reached.', '#ffffff'); }
   if ((G.saveT += dt) > 10) { G.saveT = 0; saveRun(); }
-  if (W.pendingLevels > 0 && G.state === 'play') openLevelUp();
+  if (run.pendingLevels > 0 && G.state === 'play') openLevelUp();
 }
 let lastT = performance.now(), acc = 0;
 function frame(now) {
