@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="45%" r="70%"><stop offset="0" stop-color="#14204a"/><stop offset=".6" stop-color="#070a1a"/><stop offset="1" stop-color="#03040a"/></radialGradient>
+    <radialGradient id="g" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#7fd7ff" stop-opacity=".55"/><stop offset="1" stop-color="#7fd7ff" stop-opacity="0"/></radialGradient>
+    <filter id="b" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="7"/></filter>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <g fill="#fff"><circle cx="92" cy="110" r="2"/><circle cx="410" cy="80" r="2.5"/><circle cx="440" cy="390" r="1.8"/><circle cx="70" cy="400" r="2.2"/><circle cx="300" cy="60" r="1.5"/><circle cx="160" cy="460" r="1.6"/></g>
+  <circle cx="256" cy="256" r="190" fill="url(#g)"/>
+  <ellipse cx="256" cy="270" rx="185" ry="62" fill="none" stroke="#c78bff" stroke-width="5" opacity=".55" transform="rotate(-18 256 270)"/>
+  <g transform="translate(256 250) rotate(-90)">
+    <polygon points="125,0 -70,78 -38,0 -70,-78" fill="none" stroke="#7fd7ff" stroke-width="26" opacity=".45" filter="url(#b)"/>
+    <polygon points="125,0 -70,78 -38,0 -70,-78" fill="#060a16" stroke="#bfefff" stroke-width="10" stroke-linejoin="round"/>
+    <circle cx="-62" cy="0" r="22" fill="#ffd27a" opacity=".9" filter="url(#b)"/>
+  </g>
+</svg>
