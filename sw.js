@@ -1,6 +1,6 @@
 // Roaming service worker: offline-first with background refresh.
 // Copyright (C) 2026 gstipi. Licensed under the GNU GPL v3 or later; see LICENSE.
-const CACHE = 'roaming-v7';
+const CACHE = 'roaming-v8';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
