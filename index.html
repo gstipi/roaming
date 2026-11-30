@@ -454,6 +454,7 @@ const SFX = {
   whale: () => { tone(rnd(140, 180), 3.5, { vol: .05, f2: rnd(90, 120), a: 1.2, lp: 700 }); },
   death: () => { noiz(3, { vol: .25, f: 700, f2: 40 }); tone(55, 3, { vol: .2, f2: 25 }); },
   web: () => tone(500, .2, { type: 'triangle', vol: .02, f2: 250 }),
+  rail: () => { noiz(.25, { vol: .08, f: 5000, f2: 800, type: 'bandpass', q: 3 }); tone(1800, .2, { type: 'sawtooth', vol: .03, f2: 200, lp: 3000 }); },
 };
 const SFX_LIM = { shoot: .05, hit: .04, pickup: .045, flak: .07, rock: .06, boom: .05, shield: .08, hull: .1, arc: .06, missile: .1, coin: .06, web: .1 };
 function sfx(name, p = {}) {
@@ -647,7 +648,7 @@ function burst(x, y, n, col, sp = 200, life = .6, size = 2, kind = 0) {
   for (let i = 0; i < n; i++) { const a = rnd(TAU), s = rnd(.2, 1) * sp; part(x, y, Math.cos(a) * s, Math.sin(a) * s, life * rnd(.6, 1.2), col, size * rnd(.6, 1.3), 1.8, kind); }
 }
 function ring(x, y, r0, r1, life, col, w = 3) { W && W.fx.push({ t: 'ring', x, y, r0, r1, life, max: life, col, w }); }
-function floater(x, y, text, col = '#fff', size = 13) { if (FLOAT.length < 40) FLOAT.push({ x, y, text, col, life: 1.4, max: 1.4, size }); }
+function floater(x, y, text, col = '#fff', size = 13) { if (FLOAT.length < 70) FLOAT.push({ x, y, text, col, life: 1.4, max: 1.4, size }); }
 function toast(text, col = '#d8ecff', dur = 3.2) { G.toasts.push({ text, col, t: dur, max: dur }); if (G.toasts.length > 4) G.toasts.shift(); }
 function banner(title, sub, col = '#7fd7ff', dur = 4.5) { G.banner = { title, sub, col, t: dur, max: dur }; }
 function shake(v) { G.shake = Math.max(G.shake, v * meta.settings.shake); }
@@ -790,7 +791,7 @@ function genRunTargets(seed) {
 
 /* ============================== CHUNK STREAMING ============================== */
 function freshWorld() {
-  W = { chunks: new Map(), rocks: [], feats: [], ents: [], proj: [], picks: [], fx: [], beams: [], arcs: [], stations: [], drones: [], ally: [], tStation: 0, tSpawn: 6, tNpc: 4, tEvent: rnd(140, 240), tension: 0, recovery: 0, events: [], decoy: null, gwell: null, lanceT: 0, lanceOn: 0, lanceTgt: null, starlanceT: 6, starlanceOn: 0, starA: 0, giantT: rnd(240, 420), scanFx: null, fight: 0, lastFight: 0, spectacle: null, oreGain: {}, wst: {}, pickN: 0, shDelay: 0, beamRT: 0, hostiles: [], ring: 0, salvaging: null, boostT: 0, slowed: 0, thrust: 0, mining: 0, nebK: 0, wakeT: 0, fireworks: 0, undockBlock: null, nearStation: null, dock: null, bot: null };
+  W = { chunks: new Map(), rocks: [], feats: [], ents: [], proj: [], picks: [], fx: [], beams: [], arcs: [], stations: [], drones: [], ally: [], tStation: 0, tSpawn: 6, tNpc: 4, tEvent: rnd(140, 240), tension: 0, recovery: 0, events: [], decoy: null, gwell: null, lanceT: 0, lanceOn: 0, lanceTgt: null, starlanceT: 6, starlanceOn: 0, starA: 0, giantT: rnd(240, 420), scanFx: null, fight: 0, lastFight: 0, spectacle: null, tRaid: rnd(120, 200), raid: null, aegis: [], oreGain: {}, wst: {}, pickN: 0, shDelay: 0, beamRT: 0, hostiles: [], ring: 0, salvaging: null, boostT: 0, slowed: 0, thrust: 0, mining: 0, nebK: 0, wakeT: 0, fireworks: 0, undockBlock: null, nearStation: null, dock: null, bot: null };
   PART.length = 0; FLOAT.length = 0;
 }
 function updateChunks() {
@@ -818,11 +819,11 @@ function markDiff(key, field, val) { const d = run.diff[key] || (run.diff[key] =
 
 /* ============================== ENTITIES ============================== */
 const KINDS = {
-  raider:      { fac: 'redwake', name: 'Red Wake Raider',   hp: 28,  r: 13, spd: 285, acc: 2.2, dmg: 6,  cd: 1.3, range: 430, ai: 'strafe', xp: 6,  cr: 7,  col: '#ff5a5a', shape: 'dart' },
+  raider:      { fac: 'redwake', name: 'Red Wake Raider',   hp: 28,  r: 13, spd: 285, acc: 2.2, dmg: 6,  cd: 1.3, range: 430, ai: 'strafe', xp: 6,  cr: 7,  col: '#ff5a5a', shape: 'dart', dodge: 1 },
   gunship:     { fac: 'redwake', name: 'Red Wake Gunship',  hp: 115, r: 22, spd: 150, acc: 1.2, dmg: 7,  cd: 2.2, range: 480, ai: 'tank',   xp: 18, cr: 22, col: '#ff7a4a', shape: 'gunship', spread: 3 },
   bomber:      { fac: 'redwake', name: 'Red Wake Bomber',   hp: 75,  r: 18, spd: 175, acc: 1.3, dmg: 16, cd: 3,   range: 240, ai: 'bomber', xp: 14, cr: 16, col: '#ff9a5a', shape: 'bomber' },
-  wolf:        { fac: 'redwake', name: 'Wolfpack Leader',   hp: 170, r: 20, spd: 245, acc: 1.8, dmg: 8,  cd: 1.05, range: 470, ai: 'strafe', xp: 32, cr: 45, col: '#ff3355', shape: 'wolf', buff: 1 },
-  interceptor: { fac: 'militia', name: 'Militia Interceptor', hp: 45, r: 13, spd: 300, acc: 2.4, dmg: 6,  cd: 1.1, range: 450, ai: 'strafe', xp: 9,  cr: 10, col: '#6cc8ff', shape: 'dart' },
+  wolf:        { fac: 'redwake', name: 'Wolfpack Leader',   hp: 170, r: 20, spd: 245, acc: 1.8, dmg: 8,  cd: 1.05, range: 470, ai: 'strafe', xp: 32, cr: 45, col: '#ff3355', shape: 'wolf', buff: 1, dodge: 1 },
+  interceptor: { fac: 'militia', name: 'Militia Interceptor', hp: 45, r: 13, spd: 300, acc: 2.4, dmg: 6,  cd: 1.1, range: 450, ai: 'strafe', xp: 9,  cr: 10, col: '#6cc8ff', shape: 'dart', dodge: 1 },
   frigate:     { fac: 'militia', name: 'Militia Frigate',   hp: 220, r: 24, spd: 140, acc: 1,   dmg: 8,  cd: 2,   range: 500, ai: 'tank',   xp: 30, cr: 30, col: '#6cc8ff', shape: 'gunship', spread: 4 },
   swarm:       { fac: 'choir',   name: 'Choir Swarmling',   hp: 12,  r: 9,  spd: 245, acc: 3,   dmg: 5,  cd: .8,  range: 0,   ai: 'chase',  xp: 3,  cr: 0,  col: '#d66bff', shape: 'swarm', contact: 1 },
   weaver:      { fac: 'choir',   name: 'Choir Weaver',      hp: 55,  r: 16, spd: 170, acc: 1.6, dmg: 4,  cd: 2.1, range: 420, ai: 'kite',   xp: 12, cr: 0,  col: '#e08bff', shape: 'weaver', web: 1 },
@@ -833,6 +834,12 @@ const KINDS = {
   trader:      { fac: 'traders', name: 'Free Trader',       hp: 90,  r: 18, spd: 165, acc: 1,   ai: 'travel', col: '#8fff9a', shape: 'freighter', npc: 1, xp: 10, cr: 30 },
   miner:       { fac: 'ore',     name: 'Collective Miner',  hp: 80,  r: 16, spd: 155, acc: 1,   ai: 'travel', col: '#ffcc66', shape: 'freighter', npc: 1, xp: 10, cr: 20 },
   patrol:      { fac: 'militia', name: 'Concord Patrol',    hp: 150, r: 15, spd: 270, acc: 2,   dmg: 7,  cd: 1.1, range: 470, ai: 'patrol', col: '#6cc8ff', shape: 'dart', npc: 1, xp: 12, cr: 15 },
+  burner:      { fac: 'redwake', name: 'Red Wake Burner',   hp: 18,  r: 10, spd: 360, acc: 3,   dmg: 15, ai: 'kamikaze', xp: 5, cr: 4, col: '#ffa03a', shape: 'burner', blast: 85 },
+  shade:       { fac: 'redwake', name: 'Red Wake Shade',    hp: 42,  r: 13, spd: 320, acc: 2.4, dmg: 6,  cd: 2.6, range: 320, ai: 'shade', xp: 12, cr: 14, col: '#ff6ab0', shape: 'shade', dodge: 1 },
+  marksman:    { fac: 'redwake', name: 'Red Wake Marksman', hp: 48,  r: 14, spd: 210, acc: 1.6, dmg: 19, cd: 4.2, range: 950, ai: 'sniper', xp: 12, cr: 14, col: '#ffb0b0', shape: 'marksman' },
+  carrier:     { fac: 'redwake', name: 'Red Wake Carrier',  hp: 340, r: 34, spd: 90,  acc: .7,  dmg: 7,  cd: 7,   range: 560, ai: 'carrier', xp: 45, cr: 60, col: '#ff7a5a', shape: 'carrier' },
+  splitter:    { fac: 'choir',   name: 'Choir Splitter',    hp: 46,  r: 15, spd: 210, acc: 2.2, dmg: 8,  ai: 'chase', xp: 8, cr: 0, col: '#f08bff', shape: 'splitter', contact: 1, split: 3 },
+  aegis:       { fac: 'choir',   name: 'Choir Aegis',       hp: 140, r: 22, spd: 105, acc: .9,  dmg: 8,  cd: 2.4, range: 480, ai: 'aegis', xp: 26, cr: 0, col: '#9f8bff', shape: 'aegis', shieldHp: 180, aura: 1 },
   whale:       { fac: 'fauna',   name: 'Star Whale',        hp: 9999, r: 60, spd: 75, acc: .3, ai: 'whale', col: '#9fd8ff', shape: 'whale', passive: 1, ghost: 1 },
   leviathan:   { fac: 'fauna',   name: 'The Leviathan',     hp: 3000, r: 42, spd: 230, acc: 1.1, dmg: 18, cd: 6, ai: 'leviathan', xp: 400, cr: 800, col: '#7ff0ff', shape: 'levhead', boss: 1, hostile: 1, contact: 1 },
   matriarch:   { fac: 'choir',   name: 'Choir Matriarch',   hp: 2800, r: 58, spd: 110, acc: .8, dmg: 8, cd: 3, ai: 'matriarch', xp: 400, cr: 600, col: '#e07bff', shape: 'matriarch', boss: 1, hostile: 1 },
@@ -861,6 +868,12 @@ function spawnEnt(k, x, y, o = {}) {
   e.hp = e.max = K.hp * hpm * (el ? 2.4 : 1);
   if (K.shieldHp) e.sh = e.shMax = K.shieldHp * hpm;
   if (K.boss) { e.seg = []; e.phase = 0; e.at = 0; }
+  if (k === 'shade') e.cloak = 1;
+  if (o.captain) {
+    e.affix = R.pick(['swift', 'shielded', 'volatile']); e.capName = 'Captain ' + R.pick(NAMES_LAST);
+    if (e.affix === 'swift') e.spdMul = 1.4;
+    if (e.affix === 'shielded') { e.sh = e.shMax = e.max * .5; }
+  }
   if (k === 'leviathan') { e.trail = []; for (let i = 0; i < 160; i++) e.trail.push({ x, y }); }
   W.ents.push(e);
   return e;
@@ -888,7 +901,7 @@ function steerTo(e, tx, ty, spd, acc, dt) {
 }
 function faceTo(e, x, y, dt, rate = 6) { e.a += angDiff(e.a, Math.atan2(y - e.y, x - e.x)) * Math.min(1, dt * rate); }
 function faceVel(e, dt) { if (e.vx * e.vx + e.vy * e.vy > 64) faceTo(e, e.x + e.vx, e.y + e.vy, dt, 5); }
-const spdOf = e => e.K.spd * (e.slow > 0 ? .5 : 1) * (e.buffed > 0 ? 1.22 : 1);
+const spdOf = e => e.K.spd * (e.slow > 0 ? .5 : 1) * (e.buffed > 0 ? 1.22 : 1) * (e.spdMul || 1);
 function wander(e, dt, f = .35) { e.wa += rnd(-1.2, 1.2) * dt; steerTo(e, e.x + Math.cos(e.wa) * 100, e.y + Math.sin(e.wa) * 100, spdOf(e) * f, e.K.acc || .5, dt); faceVel(e, dt); }
 function eShoot(e, ang, sp, dmg, o = {}) {
   W.proj.push(Object.assign({ x: e.x + Math.cos(ang) * e.r, y: e.y + Math.sin(ang) * e.r, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, dmg, fac: e.fac, hp: isHostileP(e), r: 5, life: 2.4, kind: 'ebolt', col: e.K.col, src: e.K.name }, o));
@@ -897,11 +910,86 @@ function aimAt(e, t, sp) {
   const d = dist(e.x, e.y, t.x, t.y), tt = d / sp;
   return Math.atan2(t.y + (t.vy || 0) * tt * .6 - e.y, t.x + (t.vx || 0) * tt * .6 - e.x) + rnd(-.06, .06);
 }
+function retreating(e, dt) {
+  if (e.K.boss || e.K.npc || e.K.contact) return false;
+  if (!e.retreated && e.hp < e.max * .3 && e.tgt) { e.retreated = 1; e.retreatT = 3.2; }
+  if (e.retreatT > 0) {
+    e.retreatT -= dt; const t = e.tgt || run.ship, a = Math.atan2(e.y - t.y, e.x - t.x) + e.od * .5;
+    steerTo(e, e.x + Math.cos(a) * 200, e.y + Math.sin(a) * 200, spdOf(e) * 1.15, e.K.acc || 1, dt); faceVel(e, dt);
+    e.hp = Math.min(e.max, e.hp + e.max * .06 * dt); return true;
+  }
+  return false;
+}
+function dodge(e, dt) {
+  if (!e.K.dodge || (e.dgT = (e.dgT || 0) - dt) > 0) return;
+  e.dgT = .25;
+  for (const p of W.proj) {
+    if (p.fac !== 'player') continue;
+    const dx = e.x - p.x, dy = e.y - p.y; if (dx * dx + dy * dy > 150 * 150) continue;
+    if (dx * p.vx + dy * p.vy <= 0) continue;
+    const sp = Math.hypot(p.vx, p.vy) || 1, side = (dx * p.vy - dy * p.vx) > 0 ? 1 : -1;
+    e.vx += -p.vy / sp * 340 * side; e.vy += p.vx / sp * 340 * side; e.dgT = rnd(1.2, 2.2); return;
+  }
+}
 const AI = {
+  kamikaze(e, dt) {
+    const t = e.tgt; if (!t) return wander(e, dt, .6);
+    const d = dist(e.x, e.y, t.x, t.y);
+    steerTo(e, t.x, t.y, spdOf(e) * (d < 320 ? 1.3 : 1), e.K.acc, dt); faceVel(e, dt);
+    if (rnd() < .7) part(e.x - Math.cos(e.a) * 8, e.y - Math.sin(e.a) * 8, rnd(-30, 30), rnd(-30, 30), .35, '#ffb03a', 2.2);
+    if (d < e.r + (t.r || PL_R) + 10) { explodeProj({ x: e.x, y: e.y, blast: e.K.blast, dmg: e.K.dmg * e.dm, fac: e.fac, hp: isHostileP(e), col: '#ffa03a', src: e.K.name }); killEnt(e, false); }
+  },
+  shade(e, dt) {
+    const t = e.tgt; if (!t) { e.cloak = 1; return wander(e, dt, .5); }
+    const d = dist(e.x, e.y, t.x, t.y);
+    if (e.cloak) {
+      steerTo(e, t.x + Math.cos(e.wa) * 120, t.y + Math.sin(e.wa) * 120, spdOf(e), e.K.acc, dt); faceVel(e, dt);
+      if (d < 270) { e.cloak = 0; e.vis = 3.6; e.burst = 4; e.bt = .25; burst(e.x, e.y, 18, e.K.col, 160, .5); if (t === run.ship) sfx('phase'); }
+    } else {
+      e.vis -= dt; dodge(e, dt);
+      const a = Math.atan2(e.y - t.y, e.x - t.x) + e.od * .9; steerTo(e, t.x + Math.cos(a) * 220, t.y + Math.sin(a) * 220, spdOf(e), e.K.acc, dt); faceTo(e, t.x, t.y, dt, 8);
+      if (e.burst > 0 && (e.bt -= dt) <= 0) { e.burst--; e.bt = .13; eShoot(e, aimAt(e, t, 520), 520, e.K.dmg * e.dm); }
+      if (e.vis <= 0) { e.cloak = 1; e.wa = rnd(TAU); burst(e.x, e.y, 10, e.K.col, 100, .4); }
+    }
+  },
+  sniper(e, dt) {
+    const t = e.tgt; if (!t) return wander(e, dt);
+    if (retreating(e, dt)) return;
+    const d = dist(e.x, e.y, t.x, t.y), a = Math.atan2(e.y - t.y, e.x - t.x) + e.od * .25;
+    const rr = d < 600 ? 780 : d > 850 ? 700 : d;
+    if (!(e.charge > 0)) steerTo(e, t.x + Math.cos(a) * rr, t.y + Math.sin(a) * rr, spdOf(e), e.K.acc, dt); else { e.vx *= 1 - dt * 3; e.vy *= 1 - dt * 3; }
+    faceTo(e, t.x, t.y, dt, 4);
+    if (e.charge > 0) {
+      e.charge -= dt; if (e.charge > .3) e.aimA = Math.atan2(t.y - e.y, t.x - e.x);
+      if (e.charge <= 0) { eShoot(e, e.aimA, 1250, e.K.dmg * e.dm, { r: 6, life: 1.1, col: '#ffe0e0', kind: 'rail' }); sfx('rail'); }
+    } else if (d < e.K.range && (e.cd -= dt) <= 0) { e.cd = e.K.cd * rnd(.9, 1.2); e.charge = 1.2; e.aimA = Math.atan2(t.y - e.y, t.x - e.x); }
+  },
+  carrier(e, dt) {
+    const t = e.tgt; if (!t) return wander(e, dt, .3);
+    const d = dist(e.x, e.y, t.x, t.y);
+    if (d > 560) steerTo(e, t.x, t.y, spdOf(e), e.K.acc, dt); else if (d < 380) steerTo(e, e.x * 2 - t.x, e.y * 2 - t.y, spdOf(e), e.K.acc, dt); else { e.vx *= 1 - dt; e.vy *= 1 - dt; }
+    faceTo(e, t.x, t.y, dt, 1);
+    if ((e.cd -= dt) <= 0) {
+      e.cd = e.K.cd * rnd(.9, 1.1);
+      const kids = W.ents.filter(o => o.parent === e && !o.dead).length;
+      if (kids < 6) for (let i = 0; i < 2; i++) { const k = spawnEnt(rnd() < .3 ? 'burner' : 'raider', e.x + Math.cos(e.a + PI) * e.r, e.y + Math.sin(e.a + PI) * e.r, { lvl: e.lvl, parent: e, hunt: 1 }); if (k) { k.vx = Math.cos(e.a + PI / 2 * (i ? 1 : -1)) * 250; k.vy = Math.sin(e.a + PI / 2 * (i ? 1 : -1)) * 250; } }
+      burst(e.x, e.y, 14, '#ffb36b', 140, .5);
+    }
+    if ((e.at = (e.at || 2) - dt) <= 0 && d < e.K.range) { e.at = 2.2; eShoot(e, aimAt(e, t, 360), 360, e.K.dmg * e.dm, { r: 6 }); }
+  },
+  aegis(e, dt) {
+    const t = e.tgt; if (!t) return wander(e, dt, .2);
+    const d = dist(e.x, e.y, t.x, t.y);
+    if (d > 380) steerTo(e, t.x, t.y, spdOf(e), e.K.acc, dt); else { e.vx *= 1 - dt; e.vy *= 1 - dt; }
+    faceTo(e, t.x, t.y, dt, 2); e.a2 = (e.a2 || 0) + dt * .8;
+    if (d < e.K.range && (e.cd -= dt) <= 0) { e.cd = e.K.cd * rnd(.9, 1.1); const a = aimAt(e, t, 260); for (let i = -1; i <= 1; i++) eShoot(e, a + i * .22, 260, e.K.dmg * e.dm, { r: 8, life: 3.5, col: '#b8a8ff', kind: 'orb' }); }
+    if (e.sh < e.shMax && G.time - (e.lastHit || 0) > 1.5) e.sh = Math.min(e.shMax, e.sh + e.shMax * .15 * dt);
+  },
   strafe(e, dt) {
+    if (retreating(e, dt)) return; dodge(e, dt);
     const t = e.tgt; if (!t) return wander(e, dt);
     const d = dist(e.x, e.y, t.x, t.y), pref = e.K.range * .68;
-    const ang = Math.atan2(e.y - t.y, e.x - t.x) + e.od * .55;
+    const ang = Math.atan2(e.y - t.y, e.x - t.x) + e.od * (.55 + (e.slot || 0) % 4 * .35);
     const rr = d > pref * 1.4 ? d * .6 : pref;
     steerTo(e, t.x + Math.cos(ang) * rr, t.y + Math.sin(ang) * rr, spdOf(e), e.K.acc, dt);
     faceTo(e, t.x, t.y, dt);
@@ -910,6 +998,7 @@ const AI = {
   },
   tank(e, dt) {
     const t = e.tgt; if (!t) return wander(e, dt, .3);
+    if (retreating(e, dt)) return;
     const d = dist(e.x, e.y, t.x, t.y);
     if (d > 330) steerTo(e, t.x, t.y, spdOf(e), e.K.acc, dt); else { e.vx *= 1 - dt; e.vy *= 1 - dt; }
     faceTo(e, t.x, t.y, dt, 2);
@@ -934,6 +1023,7 @@ const AI = {
   },
   kite(e, dt) {
     const t = e.tgt; if (!t) return wander(e, dt);
+    if (retreating(e, dt)) return;
     const d = dist(e.x, e.y, t.x, t.y), a = Math.atan2(e.y - t.y, e.x - t.x) + e.od * .4;
     const rr = d < 320 ? 460 : d > 440 ? 330 : d;
     steerTo(e, t.x + Math.cos(a) * rr, t.y + Math.sin(a) * rr, spdOf(e), e.K.acc, dt); faceTo(e, t.x, t.y, dt);
@@ -1055,8 +1145,11 @@ function damageEnt(e, dmg, src, o = {}) {
   if (e === W.decoy || !e || e.dead || e.K.ghost) return;
   if (src === 'player' && e.fac === 'choir' && run.artifacts.includes('crown')) dmg *= 1.25;
   if (src === 'player' && o.crit !== false && rnd() < ST.crit) { dmg *= 2; o.critHit = 1; }
+  if (e.fac === 'choir' && !e.K.aura && W.aegis && W.aegis.some(a => a !== e && dist2(a.x, a.y, e.x, e.y) < 230 * 230)) dmg *= .7;
+  const shown = dmg;
   if (e.sh > 0) { const a = Math.min(e.sh, dmg); e.sh -= a; dmg -= a * .85; }
-  e.hp -= dmg; e.flash = 1;
+  e.hp -= dmg; e.flash = 1; e.lastHit = G.time;
+  if (src === 'player' && (o.critHit || shown >= Math.max(30, e.max * .2)) && G.time - (e.dnT || 0) > .18) { e.dnT = G.time; floater(e.x + rnd(-8, 8), e.y - e.r - 6, Math.round(shown) + (o.critHit ? '!' : ''), o.critHit ? '#ffd27a' : '#ffffff', o.critHit ? 15 : 12); }
   if (src === 'player') { e.hitByP = 1; if (e.fac === 'fauna' && !e.K.passive) e.aggro = 1; }
   if (e.hp <= 0) killEnt(e, src === 'player' || (src && src.allyOfP));
 }
@@ -1069,6 +1162,9 @@ function killEnt(e, byP) {
   ring(e.x, e.y, e.r, e.r * (big ? 9 : 4), big ? 1.2 : .5, e.K.col, big ? 5 : 2.5);
   sfx('boom', { big }); if (dist2(e.x, e.y, run.ship.x, run.ship.y) < 600 * 600) shake(big ? 18 : 3);
   if (e.persist && e.ck) markDiff(e.ck, 'n');
+  if (e.K.split) for (let i = 0; i < e.K.split; i++) { const s = spawnEnt('swarm', e.x + rnd(-15, 15), e.y + rnd(-15, 15), { lvl: e.lvl, hunt: 1 }); if (s) { const a = rnd(TAU); s.vx = Math.cos(a) * 260; s.vy = Math.sin(a) * 260; } }
+  if (e.affix === 'volatile') explodeProj({ x: e.x, y: e.y, blast: 150, dmg: 22 * e.dm, fac: e.fac, hp: true, col: '#ff8a3a', src: e.capName });
+  if (e.raid && W.raid) W.raid.killed = (W.raid.killed || 0) + 1;
   if (e.escort) escortFailed(e);
   if (!byP) { if (e.K.npc && rnd() < .7) for (let i = 0; i < R.i(1, 3); i++) drop('good', e.x, e.y, { item: R.pick(['rations', 'medical', 'parts', 'luxury']), v: 1 }); return; }
   run.kills++; run.killsBy[e.k] = (run.killsBy[e.k] || 0) + 1;
@@ -1082,8 +1178,8 @@ function killEnt(e, byP) {
   const nm = Math.min(5, 1 + Math.floor(xp / 15));
   for (let i = 0; i < nm; i++) drop('xp', e.x, e.y, { v: xp / nm });
   if (K.cr && rnd() < .65) drop('cr', e.x, e.y, { v: Math.round(K.cr * lf * rnd(.7, 1.3) * (e.elite ? 2 : 1)) });
-  if (rnd() < .045) drop('rep', e.x, e.y, { v: .14 });
-  const modCh = K.boss ? 1 : e.k === 'nest' ? .3 : e.elite ? .12 : .014;
+  if (rnd() < (e.capName ? .5 : e.elite ? .3 : .07)) drop('rep', e.x, e.y, { v: .14 });
+  const modCh = K.boss ? 1 : e.k === 'nest' ? .3 : e.capName ? .4 : e.elite ? .12 : .014;
   if (rnd() < modCh) drop('mod', e.x, e.y, { item: randomMod(W.ring, K.boss ? 1 : 0) });
   const artCh = K.boss ? .7 : e.k === 'nest' ? .05 : e.elite ? .025 : .002;
   if (rnd() < artCh) dropArtifact(e.x, e.y);
@@ -1196,7 +1292,7 @@ function recomputeStats() {
   for (const m of run.slots.mining) if (m) { beams += 1 + Math.floor((m.tier - 1) / 2); mt = Math.max(mt, m.tier); }
   const maxShield = H.shield * (1 + .25 * modTier('shieldb')) * (1 + .2 * u('shield')) * (1 + .06 * lv('h_shield'));
   ST = {
-    maxHull: (H.hull + 25 * modTier('plating') + 20 * u('hull') + (hasArt('heart') ? 30 : 0)) * (1 + .06 * lv('h_hull')),
+    maxHull: (H.hull + 25 * modTier('plating') + 20 * u('hull') + (hasArt('heart') ? 30 : 0) + 1.5 * (run.level - 1)) * (1 + .06 * lv('h_hull')),
     maxShield, shieldRegen: maxShield * .13 * (1 + .25 * u('regen')), shieldDelay: 4 / (1 + .22 * u('regen')),
     speed: H.speed * (1 + .08 * modTier('thruster')) * (1 + .06 * u('speed')),
     thrust: H.thrust * (1 + .09 * modTier('thruster')) * (1 + .07 * u('speed')),
@@ -1210,7 +1306,7 @@ function recomputeStats() {
     scanCd: 14 / (1 + .2 * u('scan')),
     boostCd: 6 * (H.boostCd || 1) * (1 - .08 * lv('n_boost')) * Math.max(.4, 1 - .15 * u('boost')),
     hazardMax: (H.hazard || 1) * (1 + .5 * modTier('radshield')) * (1 + .4 * u('hazard')) * (hasArt('coldheart') ? 1.6 : 1),
-    dmg: (1 + .05 * lv('a_dmg')) * (hasArt('reactor') ? 1.1 : 1) * (1 + .1 * u('dmg')),
+    dmg: (1 + .05 * lv('a_dmg')) * (hasArt('reactor') ? 1.1 : 1) * (1 + .1 * u('dmg')) * (1 + .015 * (run.level - 1)),
     fireRate: (c.overclock ? 1.15 : 1) * (1 + .06 * u('rate')),
     crit: .03 + (c.optics ? .1 : 0), armor: 1.6 * u('armor'),
     xpMult: (1 + .15 * u('xp')) * (hasArt('singing') ? 1.12 : 1),
@@ -1769,11 +1865,11 @@ function updateDirector(dt) {
   for (const e of W.ents) {
     if (e.dead) continue;
     const d2 = dist2(e.x, e.y, S.x, S.y);
-    if (isHostileP(e) && d2 < 1100 * 1100) { W.hostiles.push({ e, d2 }); if (d2 < 900 * 900) threat += e.K.boss ? 6 : e.elite ? 1.5 : e.r / 18; }
+    if (isHostileP(e) && d2 < 1100 * 1100) { if (!e.cloak) W.hostiles.push({ e, d2 }); if (d2 < 900 * 900) threat += e.K.boss ? 6 : e.elite ? 1.5 : e.r / 18; }
   }
   W.tension = clamp(threat / 6, 0, 1);
   if (W.tension > .25) { W.fight += dt; W.lastFight = G.time; }
-  else if (W.fight > 10 && G.time - W.lastFight > 4) { W.recovery = rnd(30, 55); W.fight = 0; }
+  else if (W.fight > 10 && G.time - W.lastFight > 4) { W.recovery = rnd(15, 25); W.fight = 0; }
   W.recovery -= dt;
   // despawn far entities
   for (const e of W.ents) {
@@ -1784,36 +1880,85 @@ function updateDirector(dt) {
   // hostile spawns
   W.tSpawn -= dt;
   if (W.tSpawn <= 0) {
-    W.tSpawn = [85, 40, 24, 15, 16][W.ring] * rnd(.7, 1.3);
+    W.tSpawn = [42, 26, 16, 11, 12][W.ring] * rnd(.7, 1.3);
     const safe = W.stations.some(s => (s.fac === 'militia' || s.type === 'haven') && dist2(s.x, s.y, S.x, S.y) < 3200 * 3200);
-    const cap = [4, 9, 14, 20, 16][W.ring];
+    const cap = [5, 10, 16, 22, 18][W.ring];
     if (W.recovery > 0) W.tSpawn = Math.min(W.tSpawn, W.recovery + 3);
-    else if (!(safe && W.ring === 0) && W.hostiles.length < cap && !(G.boss && W.ring < 4)) spawnGroup();
+    else if (!(safe && W.ring === 0) && W.ents.filter(e => !e.dead && !e.K.npc && isHostileP(e) && dist2(e.x, e.y, S.x, S.y) < 2500 * 2500).length < cap && !(G.boss && W.ring < 4)) spawnGroup();
   }
+  W.aegis = W.ents.filter(e => e.K.aura && !e.dead);
   updateTraffic(dt);
   updateGiants(dt);
+  updateRaids(dt);
+}
+function raidSpawn(k, x, y, lvl, o = {}) { const e = spawnEnt(k, x, y, Object.assign({ lvl, hunt: 1, raid: 1 }, o)); if (e && W.raid) W.raid.n++; return e; }
+function updateRaids(dt) {
+  const S = run.ship, rg = W.ring;
+  if (!W.raid) {
+    W.tRaid -= dt; if (W.tRaid > 0) return;
+    if (G.boss || W.tension > .4 || run.t < 90) { W.tRaid = 25; return; }
+    W.tRaid = [330, 260, 200, 170, 170][rg] * rnd(.8, 1.2);
+    if (rg === 0 && rnd() < .5) return;
+    if (W.stations.some(s => s.fac === 'militia' && dist2(s.x, s.y, S.x, S.y) < 3000 * 3000)) return;
+    const kind = rg >= 1 && !communion() && rnd() < .5 ? 'incursion' : 'ambush';
+    W.raid = { kind, t: 0, wave: 0, n: 0, killed: 0, waves: kind === 'incursion' ? 3 : 1 };
+    sfx('alarm'); haptic([40, 60, 40]);
+    if (kind === 'ambush') banner('Ambush!', 'Red Wake ships are closing in from every side.', '#ff5a5a', 3.5);
+    else banner('Choir incursion', 'The song grows loud. Waves are coming.', '#d77bff', 3.5);
+    return;
+  }
+  const A = W.raid; A.t += dt;
+  const nextAt = 2.4 + A.wave * 15;
+  if (A.wave < A.waves && A.t >= nextAt) {
+    A.wave++; const lvl = levelAt(S.x, S.y);
+    if (A.kind === 'ambush') {
+      const n = [5, 7, 9, 11, 9][rg];
+      for (let i = 0; i < n; i++) { const a = i / n * TAU + rnd(-.2, .2), k = rg >= 2 && i % 4 === 0 ? 'shade' : i % 3 === 0 ? 'burner' : 'raider'; raidSpawn(k, S.x + Math.cos(a) * 680, S.y + Math.sin(a) * 680, lvl, { slot: i }); }
+      if (rg >= 2) raidSpawn('marksman', S.x + rnd(-900, 900), S.y + rnd(-900, 900), lvl);
+      if (rg >= 1) raidSpawn('wolf', S.x + Math.cos(rnd(TAU)) * 750, S.y + Math.sin(rnd(TAU)) * 750, lvl, { elite: 1, captain: 1 });
+    } else {
+      const a = rnd(TAU), x = S.x + Math.cos(a) * 820, y = S.y + Math.sin(a) * 820;
+      for (let i = 0; i < R.i(6, 9); i++) raidSpawn('swarm', x + rnd(-150, 150), y + rnd(-150, 150), lvl);
+      raidSpawn('weaver', x, y, lvl); for (let i = 0; i < R.i(1, 2); i++) raidSpawn('splitter', x + rnd(-100, 100), y + rnd(-100, 100), lvl);
+      if (A.wave === 3) raidSpawn(rg >= 2 ? 'aegis' : 'sentinel', x, y, lvl, { elite: 1, captain: 1 });
+      toast(`Wave ${A.wave} of ${A.waves}`, '#d77bff', 2.5);
+    }
+  }
+  const alive = W.ents.some(e => e.raid && !e.dead);
+  if (A.wave >= A.waves && !alive) {
+    W.raid = null; banner(A.kind === 'ambush' ? 'Ambush repelled' : 'The incursion breaks', 'Spoils drift in the wreckage.', '#8affc1', 4);
+    const lvl = levelAt(S.x, S.y); drop('xp', S.x, S.y, { v: 40 * lvl }); drop('cr', S.x, S.y, { v: Math.round(60 * lvl) }); drop('rep', S.x, S.y, { v: .25 });
+    if (typeof dropPowerup === 'function') dropPowerup(S.x + rnd(-60, 60), S.y + rnd(-60, 60));
+    W.recovery = rnd(15, 25);
+  } else if (A.t > 150) { W.raid = null; for (const e of W.ents) e.raid = 0; }
 }
 function spawnGroup() {
   const S = run.ship, ring = W.ring;
   const fwd = rnd() < .6, a = fwd ? S.a + rnd(-.9, .9) : rnd(TAU), d = rnd(950, 1200);
   const x = S.x + Math.cos(a) * d, y = S.y + Math.sin(a) * d, lvl = levelAt(x, y);
-  const sp = (k, n, o = {}) => { for (let i = 0; i < n; i++) spawnEnt(k, x + rnd(-130, 130), y + rnd(-130, 130), Object.assign({ lvl, hunt: W.ring >= 1 || rnd() < .5 }, o)); };
-  const el = ring >= 3 ? .3 : ring === 2 ? .12 : 0;
-  const choir = (communion() ? 0 : 1) * [.3, .45, .55, .55, 1][ring];
+  let slot = 0;
+  const el = [.02, .07, .15, .28, .28][ring];
+  const sp = (k, n, o = {}) => { for (let i = 0; i < n; i++) spawnEnt(k, x + rnd(-140, 140), y + rnd(-140, 140), Object.assign({ lvl, hunt: ring >= 1 || rnd() < .5, slot: slot++ }, o)); };
+  const elite = (cap) => { const e = rnd() < el; return { elite: e, captain: e && cap && rnd() < .5 }; };
+  const choir = (communion() ? 0 : 1) * [.3, .42, .5, .5, 1][ring];
   const r = rnd();
-  if (ring === 4) { sp('swarm', R.i(6, 9)); sp('sentinel', R.i(1, 2)); sp('weaver', R.i(1, 2)); return; }
+  if (ring === 4) { sp('swarm', R.i(7, 10)); sp('sentinel', R.i(1, 2)); sp('weaver', R.i(1, 2)); sp('aegis', 1, elite(1)); sp('splitter', R.i(1, 3)); return; }
   if (r < choir) {
-    if (ring === 0) sp('swarm', R.i(2, 4));
-    else if (ring === 1) { sp('swarm', R.i(4, 6)); if (rnd() < .4) sp('weaver', 1); }
-    else { sp('swarm', R.i(5, 8)); sp('weaver', R.i(1, 2)); if (rnd() < .45) sp('sentinel', 1, { elite: rnd() < el }); }
-  } else if (r < choir + .12 && ring >= 1) {
+    if (ring === 0) { sp('swarm', R.i(3, 4)); if (rnd() < .3) sp('splitter', 1); }
+    else if (ring === 1) { sp('swarm', R.i(5, 7)); if (rnd() < .5) sp('weaver', 1); if (rnd() < .4) sp('splitter', R.i(1, 2)); }
+    else { sp('swarm', R.i(5, 8) + ring - 2); sp('weaver', R.i(1, 2)); sp('splitter', R.i(0, 2)); if (rnd() < .5) sp('sentinel', 1, elite(1)); if (rnd() < (ring >= 3 ? .5 : .3)) sp('aegis', 1, elite(1)); }
+  } else if (r < choir + .1 && ring >= 1) {
     sp('manta', ring >= 2 ? 2 : 1);
   } else {
-    if (ring === 0) sp('raider', R.i(1, 2));
-    else if (ring === 1) { sp('raider', R.i(2, 3)); if (rnd() < .35) sp('gunship', 1); }
-    else { sp('raider', R.i(2, 4), { elite: rnd() < el }); sp('gunship', R.i(0, 1) + (ring >= 3 ? 1 : 0)); if (rnd() < .4) sp('bomber', 1); if (rnd() < .3 + el) sp('wolf', 1, { elite: rnd() < el }); }
+    if (ring === 0) { sp('raider', R.i(1, 2)); if (rnd() < .35) sp('burner', R.i(1, 2)); }
+    else if (ring === 1) { sp('raider', R.i(2, 3)); if (rnd() < .3) sp('gunship', 1, elite(1)); if (rnd() < .3) sp('burner', 1); if (rnd() < .15) sp('shade', 1); if (rnd() < .15) sp('marksman', 1); }
+    else {
+      const k = ring - 2;
+      sp('raider', R.i(2, 4) + k, elite(0)); sp('gunship', R.i(0, 1) + k, elite(1)); sp('burner', R.i(0, 2) + k);
+      if (rnd() < .4) sp('bomber', 1); if (rnd() < .35 + el) sp('wolf', 1, elite(1)); if (rnd() < .5) sp('marksman', 1 + k, elite(1));
+      if (rnd() < .3) sp('shade', R.i(1, 2) + k); if (rnd() < .15 + k * .15) sp('carrier', 1, elite(1));
+    }
   }
-  // wolf leaders buff
 }
 function updateTraffic(dt) {
   W.tNpc -= dt; if (W.tNpc > 0) return; W.tNpc = rnd(14, 24);
@@ -2269,6 +2414,12 @@ const SHP = {
   sentinel: [1, 0, .7, .7, 0, 1, -.7, .7, -1, 0, -.7, -.7, 0, -1, .7, -.7],
   manta: [.9, 0, .1, .35, -.3, 1.25, -.6, .3, -1.1, 0, -.6, -.3, -.3, -1.25, .1, -.35],
   freighter: [1, .32, 1, -.32, -1, -.55, -1, .55],
+  burner: [1.25, 0, -.6, .55, -.25, 0, -.6, -.55],
+  shade: [1.3, 0, 0, .35, -.9, .85, -.5, 0, -.9, -.85, 0, -.35],
+  marksman: [1.6, 0, .2, .28, -.8, .5, -.6, 0, -.8, -.5, .2, -.28],
+  carrier: [1, .55, .5, .95, -1, .95, -1.1, .4, -1.1, -.4, -1, -.95, .5, -.95, 1, -.55],
+  splitter: [1, 0, .3, .3, 0, 1, -.3, .3, -1, 0, -.3, -.3, 0, -1, .3, -.3],
+  aegis: [1, 0, .5, .87, -.5, .87, -1, 0, -.5, -.87, .5, -.87],
   dread: [1.2, 0, .8, .45, .2, .5, -.2, .9, -1, .7, -1, -.7, -.2, -.9, .2, -.5, .8, -.45],
 };
 let VIG = null;
@@ -2505,6 +2656,7 @@ function drawProj(p) {
     case 'web': ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, TAU); gstroke(p.col, 1.2 * PX, .8); glow(p.x, p.y, 18, p.col, .3); break;
     case 'mine': { const bl = p.arm > 0 ? .4 : .6 + Math.sin(G.time * 14) * .4; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, TAU); gstroke(p.col, 1.5 * PX, bl); glow(p.x, p.y, 20, '#ff5a5a', bl * .5); break; }
     case 'wake': glow(p.x, p.y, 26, p.col, .5 * Math.min(1, p.life)); break;
+    case 'rail': { const sp = Math.hypot(p.vx, p.vy) || 1; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx / sp * 60, p.y - p.vy / sp * 60); gstroke(p.col, 2.5 * PX); break; }
     case 'emissile': { ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(Math.atan2(p.vy, p.vx)); polyPath(SHP.dart, 8); gstroke(p.col, 1.5 * PX); ctx.restore(); glow(p.x, p.y, 18, p.col, .5); break; }
     default: glow(p.x, p.y, p.r * 3, p.col, .8); glow(p.x, p.y, p.r, '#ffffff', .7);
   }
@@ -2574,14 +2726,22 @@ function drawEnt(e) {
     ctx.closePath(); gstroke(col, 1.8 * PX); ctx.beginPath(); ctx.arc(0, 0, e.r * .35, 0, TAU); gstroke('#ffffff', 1.2 * PX, .7); ctx.restore();
     if (e.hp < e.max) drawHpBar(e); return;
   }
+  if (e.cloak) { ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(e.a); polyPath(SHP.shade, e.r); gstroke('#ff6ab0', 1 * PX, .1 + Math.sin(t * 9 + e.wa) * .06); ctx.restore(); return; }
+  if (e.charge > 0) { const al = e.charge < .3 ? .9 : .35 + Math.sin(t * 30) * .2; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.lineTo(e.x + Math.cos(e.aimA) * 1300, e.y + Math.sin(e.aimA) * 1300); gstroke('#ff4040', (e.charge < .3 ? 1.6 : .8) * PX, al); }
   ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(e.a);
   const shp = SHP[K.shape] || SHP.dart;
   polyPath(shp, e.r);
   ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = 'rgba(8,6,16,.85)'; ctx.fill(); ctx.globalCompositeOperation = 'lighter';
   gstroke(col, (e.elite ? 2.4 : 1.6) * PX, hostile || K.npc ? 1 : .6);
   if (K.shape === 'dread') { for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.arc(-.2 * e.r, i * e.r * .3, 4, 0, TAU); gstroke('#ffb36b', 1 * PX); } }
+  if (K.shape === 'carrier') { for (let i = -1; i <= 1; i += 2) { ctx.beginPath(); ctx.rect(-e.r * .9, i * e.r * .45 - 4, e.r * 1.2, 8); gstroke('#ffb36b', 1 * PX, .6); } }
+  if (K.shape === 'aegis') { ctx.rotate((e.a2 || 0) - e.a); polyPath(SHP.aegis, e.r * .55); gstroke('#ffffff', 1 * PX, .6); }
+  if (K.shape === 'marksman') { ctx.beginPath(); ctx.moveTo(e.r * .4, 0); ctx.lineTo(e.r * 2.1, 0); gstroke(col, 1.2 * PX, .8); }
   ctx.restore();
   if (e.elite) glow(e.x, e.y, e.r * 2.4, '#ffd27a', .18);
+  if (K.aura) { ctx.beginPath(); ctx.arc(e.x, e.y, 230, 0, TAU); gstroke('#9f8bff', .8 * PX, .12 + Math.sin(t * 2) * .05); }
+  if (K.blast && rnd() < .3) glow(e.x, e.y, 18, '#ffb03a', .5);
+  if (e.capName) { ctx.globalCompositeOperation = 'source-over'; ctx.font = `${11 * PX}px system-ui,sans-serif`; ctx.textAlign = 'center'; ctx.fillStyle = '#ffd27a'; ctx.fillText(`${e.capName} · ${e.affix}`, e.x, e.y - e.r - 18 * PX); ctx.globalCompositeOperation = 'lighter'; }
   if (e.sh > 0) { ctx.beginPath(); ctx.arc(e.x, e.y, e.r * 1.35, 0, TAU); gstroke('#c78bff', 1 * PX, .25 + e.sh / e.shMax * .4); }
   if (e.mark) { ctx.beginPath(); ctx.arc(e.x, e.y, e.r * 1.7, t, t + 4); gstroke('#ff5a5a', 1 * PX, .6); }
   if (e.escort) { ctx.beginPath(); ctx.arc(e.x, e.y, e.r * 1.8, 0, TAU); gstroke('#8affc1', 1 * PX, .5); }
@@ -2706,15 +2866,23 @@ function hudPress(h) {
   else if (h === 'map') openMap(); else if (h === 'pause') openPause();
 }
 function txt(s, x, y, size, col, align = 'left', w = 400) { ctx.font = `${w} ${size}px system-ui,-apple-system,sans-serif`; ctx.textAlign = align; ctx.fillStyle = col; ctx.fillText(s, x, y); }
+const vigCache = new Map();
+function tintVig(col) {
+  let c = vigCache.get(col); if (c) return c;
+  c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  g.drawImage(VIG, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = col; g.fillRect(0, 0, 256, 256);
+  vigCache.set(col, c); return c;
+}
 function drawScreenFx() {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.globalCompositeOperation = 'source-over';
   if (VIG) { ctx.globalAlpha = .85; ctx.drawImage(VIG, 0, 0, VW, VH); ctx.globalAlpha = 1; }
   if (run && G.state !== 'title') {
     const S = run.ship, lowHull = S.hull / ST.maxHull;
-    if (lowHull < .3 && G.state === 'play') { ctx.globalAlpha = (.3 - lowHull) * (1.2 + Math.sin(G.time * 5) * .6); ctx.fillStyle = '#ff2020'; ctx.drawImage(VIG, 0, 0, VW, VH); ctx.globalCompositeOperation = 'source-atop'; ctx.fillRect(0, 0, VW, VH); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; }
+    if (lowHull < .3 && G.state === 'play') { ctx.globalAlpha = clamp((.3 - lowHull) * (2.4 + Math.sin(G.time * 5) * 1.2), 0, 1); ctx.drawImage(tintVig('#ff2020'), 0, 0, VW, VH); ctx.globalAlpha = 1; }
     if (W.inHaz) { ctx.globalAlpha = .08 + (1 - S.hazard) * .14; ctx.fillStyle = W.inHaz === 'rad' ? '#9fd040' : '#a8d8ff'; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1; }
     if (W.nebK > .02 && W.nebCol) { ctx.globalAlpha = W.nebK * .1; ctx.fillStyle = W.nebCol; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1; }
   }
+  if (W && W.raid && W.raid.t < 2.6 && W.raid.wave === 0 && VIG) { ctx.globalAlpha = .55 + Math.sin(G.time * 14) * .35; ctx.drawImage(tintVig(W.raid.kind === 'ambush' ? '#ff3030' : '#c040ff'), 0, 0, VW, VH); ctx.globalAlpha = 1; }
   if (G.tunnel > 0) {
     ctx.globalCompositeOperation = 'lighter'; const p = G.tunnel / 1.7;
     for (let i = 0; i < 14; i++) { const ph = ((G.time * 1.6 + i / 14) % 1); ctx.globalAlpha = Math.sin(p * PI) * (1 - ph) * .8; ctx.strokeStyle = i % 2 ? '#c78bff' : '#a8f4ff'; ctx.lineWidth = 2 + ph * 6; ctx.beginPath(); ctx.ellipse(VW / 2, VH / 2, ph * VW * .9, ph * VH * .9, 0, 0, TAU); ctx.stroke(); }
