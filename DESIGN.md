@@ -428,3 +428,68 @@ MAIN          state machine (title / flying / docked / levelup / map / dead), fi
    detours, stations and fights. This is tentative.
 6. **Desktop:** it isn't a target, but mouse input works through pointer events so it can
    be tested on a laptop.
+
+---
+
+## 18. Combat update (v1.1)
+
+The base game leaned too heavily on mining, so this update shifts the balance toward combat. Mining is unchanged; combat is now more frequent, more varied and more rewarding.
+
+### 18.1 Encounters
+- **Frequency:** encounters happen about twice as often. Spawn intervals are 42 / 26 / 16 / 11 s for the Inner Reach, Frontier, Deep Drift and Verge. The quiet recovery window after a fight is 15–25 s.
+- **Spawn cap:** the cap counts every hostile within 2.5k, so enemy groups don't pile up while you sit still.
+- **Squads:** groups are mixed and use flanking offsets. Enemies dodge your fire, and some retreat to regroup when their hull drops below 30%.
+- **New enemies:**
+  - **Burner:** a kamikaze ship.
+  - **Shade:** cloaked and untargetable until it strikes.
+  - **Marksman:** a sniper with a telegraphed shot.
+  - **Carrier:** launches fighters.
+  - **Splitter:** breaks into three Swarmlings when destroyed.
+  - **Aegis:** regenerating shield, and gives nearby Choir 30% damage reduction.
+- **Elite Captains:** named elites with one trait: swift, shielded or volatile. They always drop a power-up.
+- **Raids:**
+  - **Pirate ambushes:** a ring of enemies spawns around you.
+  - **Choir incursions:** three waves.
+  - Both start with a siren and a red or violet edge pulse, never before minute 6 of a life, and pay out a reward.
+- **Player scaling:** your ship gains +3% damage and +3 hull per level, recovers shields faster, and finds more repair drops.
+
+### 18.2 Weapons
+- There are 17 weapons in total. The 11 new ones are Railgun, Mine Layer, Cluster Bombs, Laser Fan, Ricochet Laser, Plasma Jet, Singularity Orb, Boomerang Blades, Shockwave, Micro-Swarm and Ion Cannon. Six of the new weapons are unlocked in the Echo Tree.
+- **Damage types:** kinetic, energy, explosive and exotic. Each faction resists or is weak to some of them:
+  - Red Wake is armored against kinetic and weak to explosive.
+  - The Choir is weak to energy.
+  - Fauna is weak to kinetic.
+  - Energy damage does 1.5× to shields.
+  - "WEAK" and "RESIST" hints appear on hits, and the Codex lists all resistances.
+- **Status effects:** burn (Plasma Jet), stun (Ion Cannon, Shockwave evolution), shield-break (Ion Cannon), armor-shred (Railgun).
+- **Aim modes:** Railgun, Lance, Plasma Jet and Laser Fan only fire in a forward cone. The Mine Layer drops behind you. Everything else fires 360°.
+- **Mod cards:** Splitting Rounds, Ricochet Rounds, Bigger Blasts and Chain Reaction.
+- **Extra Hardpoint:** a card or a station refit adds a weapon slot, up to +2 per life.
+- **Evolutions:** each new weapon has one, for 17 in total.
+- **Pickup range:** the base range is higher. Tractor Field stacks up to 8 times and shows up more often. Once upgraded, a magnet ring is drawn around the ship.
+
+### 18.3 Power-ups
+- There are 18 power-ups. Each lasts 10–20 s, different ones stack, and picking one up again extends it.
+  - **Offense:** Overdrive, Piercing, Spread, Double Damage, Homing.
+  - **Defense:** Aegis Bubble, Shield Overcharge, Reflector, Repair Burst.
+  - **Utility:** Mega-Magnet, Time Slow, Speed Surge, Insight (XP ×2), Rich Veins (ore ×2).
+  - **Screen-clearers:** Nova Bomb, Orbital Strike, Wingman, Drone Swarm.
+- **Sources:**
+  - Enemy drops: about 3.5% normally, 25% from elites, always from Captains and giants.
+  - Supply crates: about one chunk in four.
+  - Drifting power-up beacons: sometimes guarded.
+  - Raid rewards.
+- **HUD:** an icon row with draining timers sits under the status text.
+
+### 18.4 Visuals
+- **Backdrop:** dust lanes, distant planets, twinkling stars, parallax debris, foreground motes and speed streaks.
+- **Combat:** muzzle flashes, impact sparks, shield ripples, tumbling debris, explosion flashes, hit-stop on big kills, and damage numbers for crits and big hits only.
+- **Ships and world:** shaded hulls with engine trails; asteroid craters, ore veins and glints; station shuttles and chase lights; wreck debris fields; planet clouds and atmosphere.
+- **Auto quality:** three levels driven by measured frame rate. They scale pixel density, particle count and detail layers. "Reduced effects" in Settings forces the lowest level.
+
+### 18.5 Audio
+- An adaptive combat layer plays a drum machine and bass ostinato on the Web Audio clock. It has three intensities:
+  - **Skirmish:** 108 BPM.
+  - **Battle:** 122 BPM, with snare and 16th-note hats.
+  - **Boss:** 132 BPM, adding an arpeggio.
+- The layer holds for 5 s after a fight, then fades back into the ambient score.
