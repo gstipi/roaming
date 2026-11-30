@@ -363,12 +363,15 @@ const SCALES = { lydian: [0, 2, 4, 6, 7, 9, 11], dorian: [0, 2, 3, 5, 7, 9, 10],
 const AU = {
   ctx: null, ok: false,
   init() {
-    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    if (this.ctx) { this.unlock(); return; }
+    // iOS: route Web Audio as media playback so the ring/silent switch doesn't mute it (Safari 16.4+)
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { }
     try { const C = window.AudioContext || window.webkitAudioContext; if (!C) return; this.ctx = new C(); } catch (e) { return; }
     const c = this.ctx;
-    this.master = c.createGain(); this.master.gain.value = .9;
-    const comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 5; comp.attack.value = .004; comp.release.value = .25;
-    this.master.connect(comp); comp.connect(c.destination);
+    this.master = c.createGain(); this.master.gain.value = 1;
+    const comp = c.createDynamicsCompressor(); comp.threshold.value = -20; comp.knee.value = 12; comp.ratio.value = 4; comp.attack.value = .004; comp.release.value = .3;
+    const post = c.createGain(); post.gain.value = 1.6;
+    this.master.connect(comp); comp.connect(post); post.connect(c.destination);
     this.music = c.createGain(); this.sfx = c.createGain();
     this.rev = c.createConvolver(); this.rev.buffer = this.impulse(4);
     const rg = c.createGain(); rg.gain.value = .6; this.rev.connect(rg); rg.connect(this.master);
@@ -388,15 +391,20 @@ const AU = {
     this.engF = c.createBiquadFilter(); this.engF.type = 'lowpass'; this.engF.frequency.value = 300;
     this.engG = c.createGain(); this.engG.gain.value = 0;
     this.eng.connect(this.engF); this.engF.connect(this.engG); this.engG.connect(this.sfx); this.eng.start();
-    this.ok = true; this.applyVol(); MUSIC.start();
-    document.addEventListener('visibilitychange', () => { if (!this.ctx) return; if (document.hidden) this.ctx.suspend(); else this.ctx.resume(); });
+    this.ok = true; this.applyVol(); MUSIC.start(); this.unlock();
+    document.addEventListener('visibilitychange', () => { if (!this.ctx) return; if (document.hidden) this.ctx.suspend().catch(() => { }); else this.ctx.resume().catch(() => { }); });
+  },
+  unlock() {
+    const c = this.ctx; if (!c) return;
+    if (c.state !== 'running') c.resume().catch(() => { });
+    if (!this.blipped) { this.blipped = true; try { const b = c.createBufferSource(); b.buffer = c.createBuffer(1, 1, 22050); b.connect(c.destination); b.start(0); } catch (e) { } }
   },
   impulse(sec) {
     const c = this.ctx, n = Math.floor(c.sampleRate * sec), b = c.createBuffer(2, n, c.sampleRate);
     for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2.8); }
     return b;
   },
-  applyVol() { if (!this.ok) return; this.music.gain.value = meta.settings.music * .55; this.sfx.gain.value = meta.settings.sfx * .65; },
+  applyVol() { if (!this.ok) return; this.music.gain.value = meta.settings.music * 1.1; this.sfx.gain.value = meta.settings.sfx * 2.6; },
 };
 function tone(f, d, o = {}) {
   if (!AU.ok) return; const c = AU.ctx, t = c.currentTime + (o.delay || 0);
@@ -464,22 +472,22 @@ const MUSIC = {
   start() {
     if (this.started || !AU.ok) return; this.started = true; const c = AU.ctx;
     // drone
-    this.dF = c.createBiquadFilter(); this.dF.type = 'lowpass'; this.dF.frequency.value = 420; this.dF.Q.value = 2;
-    this.dG = c.createGain(); this.dG.gain.value = 0; this.dG.gain.linearRampToValueAtTime(.14, c.currentTime + 6);
+    this.dF = c.createBiquadFilter(); this.dF.type = 'lowpass'; this.dF.frequency.value = 900; this.dF.Q.value = 2;
+    this.dG = c.createGain(); this.dG.gain.value = 0; this.dG.gain.linearRampToValueAtTime(.1, c.currentTime + 4);
     this.d1 = c.createOscillator(); this.d1.type = 'sawtooth'; this.d2 = c.createOscillator(); this.d2.type = 'sine';
     this.d3 = c.createOscillator(); this.d3.type = 'triangle';
     this.d1.connect(this.dF); this.d2.connect(this.dF); this.d3.connect(this.dF); this.dF.connect(this.dG); this.dG.connect(AU.music);
-    const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = .05; lg.gain.value = 180; lfo.connect(lg); lg.connect(this.dF.frequency); lfo.start();
+    const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = .05; lg.gain.value = 420; lfo.connect(lg); lg.connect(this.dF.frequency); lfo.start();
     [this.d1, this.d2, this.d3].forEach(o => o.start());
     // danger pulse layer
-    this.pO = c.createOscillator(); this.pO.type = 'sine'; this.pO.frequency.value = 55;
+    this.pO = c.createOscillator(); this.pO.type = 'triangle'; this.pO.frequency.value = 110;
     this.pG = c.createGain(); this.pG.gain.value = 0;
     this.pA = c.createGain(); this.pA.gain.value = 0;
     const pl = c.createOscillator(); pl.type = 'square'; pl.frequency.value = 1.6; const plg = c.createGain(); plg.gain.value = .5;
     pl.connect(plg); plg.connect(this.pA.gain); pl.start();
     this.pO.connect(this.pA); this.pA.connect(this.pG); this.pG.connect(AU.music); this.pO.start();
     // boss layer
-    this.bF = c.createBiquadFilter(); this.bF.type = 'lowpass'; this.bF.frequency.value = 600;
+    this.bF = c.createBiquadFilter(); this.bF.type = 'lowpass'; this.bF.frequency.value = 1300;
     this.bG = c.createGain(); this.bG.gain.value = 0;
     this.b1 = c.createOscillator(); this.b1.type = 'sawtooth'; this.b2 = c.createOscillator(); this.b2.type = 'sawtooth'; this.b2.detune.value = 14;
     this.b1.connect(this.bF); this.b2.connect(this.bF); this.bF.connect(this.bG); this.bG.connect(AU.music); this.b1.start(); this.b2.start();
@@ -492,20 +500,20 @@ const MUSIC = {
   },
   retune(now) {
     if (!this.started) return; const c = AU.ctx, t = c.currentTime, k = now ? .01 : 4;
-    this.d1.frequency.setTargetAtTime(midiF(this.root - 12), t, k);
-    this.d2.frequency.setTargetAtTime(midiF(this.root - 24), t, k);
-    this.d3.frequency.setTargetAtTime(midiF(this.root - 5), t, k);
-    this.pO.frequency.setTargetAtTime(midiF(this.root - 24), t, k);
-    this.b1.frequency.setTargetAtTime(midiF(this.root - 24 + 1), t, k); this.b2.frequency.setTargetAtTime(midiF(this.root - 24 + 1), t, k);
+    this.d1.frequency.setTargetAtTime(midiF(this.root), t, k);
+    this.d2.frequency.setTargetAtTime(midiF(this.root - 12), t, k);
+    this.d3.frequency.setTargetAtTime(midiF(this.root + 7), t, k);
+    this.pO.frequency.setTargetAtTime(midiF(this.root), t, k);
+    this.b1.frequency.setTargetAtTime(midiF(this.root - 11), t, k); this.b2.frequency.setTargetAtTime(midiF(this.root - 11), t, k);
   },
   chord() {
     const c = AU.ctx, t = c.currentTime;
     const prog = [0, 3, 5, 4, 0, 2, 5, 3];
     const base = prog[this.step++ % prog.length];
     const degs = [base, base + 2, base + 4, base + (rnd() < .5 ? 6 : 7)];
-    const dur = rnd(9, 13), vol = .028 * (1 - this.tension * .5) + .006;
+    const dur = rnd(9, 13), vol = .034 * (1 - this.tension * .5) + .008;
     for (const d of degs) {
-      const m = this.noteM(d, 0);
+      const m = this.noteM(d, d === degs[0] ? 0 : 1);
       const o1 = c.createOscillator(), o2 = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain();
       o1.type = 'triangle'; o2.type = 'sawtooth'; o1.frequency.value = midiF(m); o2.frequency.value = midiF(m); o2.detune.value = rnd(-12, 12);
       f.type = 'lowpass'; f.frequency.value = this.filt; f.Q.value = .7;
@@ -519,18 +527,18 @@ const MUSIC = {
     const pent = this.mode === 'whole' ? [0, 1, 2, 3, 4, 5] : [0, 1, 2, 4, 5];
     const d = R.pick(pent) + R.i(0, 1) * this.scale().length;
     const f = midiF(this.noteM(d, 1));
-    tone(f, rnd(2, 3.5), { vol: .03 * this.calm, a: .01, dest: AU.music });
-    if (rnd() < .4) tone(f * 1.5, 2, { vol: .012 * this.calm, delay: .35, dest: AU.music });
+    tone(f, rnd(2, 3.5), { vol: .05 * this.calm, a: .01, dest: AU.music });
+    if (rnd() < .4) tone(f * 1.5, 2, { vol: .02 * this.calm, delay: .35, dest: AU.music });
     this.nextSpark = rnd(1.8, 5) / (.5 + this.calm * .7);
   },
   update(dt, tension, boss, filt) {
     if (!this.started) return;
     this.tension = lerp(this.tension, tension, dt * .6); this.boss = lerp(this.boss, boss, dt * .5);
-    this.calm = 1 - this.tension * .8; this.filt = filt || 900;
+    this.calm = 1 - this.tension * .8; this.filt = filt || 1600;
     const t = AU.ctx.currentTime;
-    this.pG.gain.setTargetAtTime(this.tension * .16, t, .5);
+    this.pG.gain.setTargetAtTime(this.tension * .11, t, .5);
     this.bG.gain.setTargetAtTime(this.boss * .075, t, .8);
-    this.dG.gain.setTargetAtTime(.13 - this.boss * .05, t, 1);
+    this.dG.gain.setTargetAtTime(.1 - this.boss * .04, t, 1);
     this.nextChord -= dt; if (this.nextChord <= 0) this.chord();
     this.nextSpark -= dt; if (this.nextSpark <= 0) this.spark();
   },
@@ -540,6 +548,7 @@ const MUSIC = {
 const IN = { steer: null, hud: new Map(), keys: {}, kbSteer: false };
 function screenToWorld(x, y) { return { x: (x - VW / 2) / CAM.z + CAM.x, y: (y - VH / 2) / CAM.z + CAM.y }; }
 function worldToScreen(x, y) { return { x: (x - CAM.x) * CAM.z + VW / 2, y: (y - CAM.y) * CAM.z + VH / 2 }; }
+['pointerup', 'touchend', 'click', 'keydown'].forEach(ev => document.addEventListener(ev, () => { if (!document.hidden && (!AU.ctx || AU.ctx.state !== 'running')) AU.init(); }, { capture: true, passive: true }));
 cv.addEventListener('pointerdown', e => {
   AU.init(); e.preventDefault();
   try { cv.setPointerCapture(e.pointerId); } catch (_) { }
@@ -2756,6 +2765,8 @@ function drawHud() {
   drawMarkers();
   // ability buttons
   for (const b of HUD.btns) drawButton(b);
+  // audio blocked hint
+  if (AU.ctx && AU.ctx.state !== 'running' && (meta.settings.music > 0 || meta.settings.sfx > 0)) txt('Tap the screen to enable sound', VW / 2, VH - SAFE.b - 46, 12, 'rgba(255,210,122,.75)', 'center');
   // dock hint
   if (W.nearStation && G.state === 'play' && W.undockBlock !== W.nearStation.id && W.nearStation.type !== 'relay') txt('Fly into the ring to dock', VW / 2, VH - SAFE.b - 26, 12, 'rgba(216,236,255,.6)', 'center');
   // toasts
@@ -2953,6 +2964,7 @@ ACT.settings = () => {
     <div class="sec">Audio</div>
     <div class="small">Music</div><input type="range" min="0" max="1" step="0.05" value="${s.music}" data-set="music">
     <div class="small">Effects</div><input type="range" min="0" max="1" step="0.05" value="${s.sfx}" data-set="sfx">
+    <div class="item"><div class="l small dim">No sound? Check the volume and, on iPhone, the ring/silent switch.</div><div class="r"><button class="btn xs" data-a="testsound">Test sound</button></div></div>
     <div class="sec">Feel</div>
     <div class="small">Screen shake</div><input type="range" min="0" max="1" step="0.1" value="${s.shake}" data-set="shake">
     ${tg('haptics', 'Vibration')}${tg('lowfx', 'Reduced effects (better performance)')}${tg('lefty', 'Left-handed buttons')}
@@ -2961,6 +2973,7 @@ ACT.settings = () => {
     <div class="tiny dim" style="margin-top:8px">Roaming v${VERSION}</div>
   </div><div class="ft"><button class="btn pri" data-a="${back}">Done</button></div></div>`);
 };
+ACT.testsound = () => { AU.init(); setTimeout(() => { sfx('level'); sfx('coin'); }, 60); };
 ACT.toggle = d => { meta.settings[d.k] = !meta.settings[d.k]; saveMeta(); if (d.k === 'lowfx') resize(); if (d.k === 'lefty') layoutHud(); ACT.settings(); };
 ACT.wipe = () => ui('confirm', `<div class="box"><div class="hd"><h2>Erase everything?</h2></div><div class="scroll"><p>Every Echo, unlock, pilot and setting will be gone. This cannot be undone.</p></div><div class="ft"><button class="btn" data-a="settings">Cancel</button><button class="btn badb" data-a="wipe2">Erase</button></div></div>`);
 ACT.wipe2 = () => { try { localStorage.removeItem(META_KEY); localStorage.removeItem(RUN_KEY); } catch (e) { } loadMeta(); run = null; W = null; showTitle(); };
@@ -3418,7 +3431,7 @@ function step(rdt) {
   if (G.banner && (G.banner.t -= rdt) <= 0) G.banner = null;
   G.flash = Math.max(0, G.flash - rdt * 1.6); G.white = Math.max(0, G.white - rdt * (G.state === 'ending' ? -.06 : .5)); if (G.state === 'ending') G.white = Math.min(.55, G.white);
   if (G.tunnel > 0) G.tunnel -= rdt; G.shake *= Math.exp(-rdt * 9); if (G.shake < .2) G.shake = 0;
-  if (G.state === 'title' || !run || !W) { CAM.x += rdt * 22; CAM.y += rdt * 9; MUSIC.update(rdt, 0, 0, 900); return; }
+  if (G.state === 'title' || !run || !W) { CAM.x += rdt * 22; CAM.y += rdt * 9; MUSIC.update(rdt, 0, 0, 1600); return; }
   if (G.state === 'play') {
     acc += rdt;
     let n = 0;
@@ -3431,7 +3444,7 @@ function step(rdt) {
     if (G.state === 'dying') { G.deadT += rdt; G.slowmo = Math.min(1, G.slowmo + rdt * .2); if (G.deadT > 2.8) showDeath(); }
   }
   const boss = G.boss && !G.boss.dead ? 1 : 0;
-  MUSIC.update(rdt, G.state === 'play' ? Math.max(W.tension, boss * .6) : 0, boss, W.nebK > .1 ? 600 : 900 + W.ring * 100);
+  MUSIC.update(rdt, G.state === 'play' ? Math.max(W.tension, boss * .6) : 0, boss, W.nebK > .1 ? 1000 : 1600 + W.ring * 150);
   if (G.uiOpen === 'map') drawMap();
 }
 function render() {
