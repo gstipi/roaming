@@ -574,8 +574,34 @@ const MUSIC = {
     if (rnd() < .4) tone(f * 1.5, 2, { vol: .02 * this.calm, delay: .35, dest: AU.music });
     this.nextSpark = rnd(1.8, 5) / (.5 + this.calm * .7);
   },
+  cAmp: 0, cNext: 0, cStep: 0, cLvl: 0, cTarget: 0, cHold: 0,
+  combat(dt, tension, boss) {
+    const c = AU.ctx, t = c.currentTime;
+    if (!this.cBus) { this.cBus = c.createGain(); this.cBus.gain.value = 0; this.cBus.connect(AU.music); }
+    const want = boss > .5 ? 3 : tension > .5 ? 2 : tension > .12 ? 1 : 0;
+    if (want >= this.cTarget) { this.cTarget = want; this.cHold = 5; } else if ((this.cHold -= dt) <= 0) this.cTarget = want;
+    this.cAmp = lerp(this.cAmp, this.cTarget > 0 ? 1 : 0, Math.min(1, dt * (this.cTarget > 0 ? .9 : .3)));
+    this.cBus.gain.setTargetAtTime(this.cAmp * .95, t, .2);
+    if (this.cAmp < .02) { this.cNext = 0; return; }
+    if (this.cTarget > 0) this.cLvl = this.cTarget;
+    const bpm = [0, 108, 122, 132][this.cLvl] || 108, spb = 60 / bpm / 4;
+    if (this.cNext < t) { this.cNext = t + .05; this.cStep = 0; }
+    while (this.cNext < t + .16) { this.beat(this.cStep, this.cNext, this.cLvl, spb); this.cNext += spb; this.cStep = (this.cStep + 1) % 16; }
+  },
+  beat(i, when, L, spb) {
+    const o = { dest: this.cBus, delay: Math.max(0, when - AU.ctx.currentTime) };
+    if (i % 8 === 0 || (L >= 2 && i % 4 === 0)) { tone(150, .3, Object.assign({ vol: .42, f2: 42 }, o)); }
+    if (L >= 2 ? (i % 2 === 1 || (i % 4 === 2)) : i % 4 === 2) noiz(.045, Object.assign({ vol: L >= 2 ? (i % 4 === 2 ? .07 : .035) : .045, f: 7500, type: 'highpass' }, o));
+    if (L >= 2 && (i === 4 || i === 12)) { noiz(.18, Object.assign({ vol: .13, f: 1800, type: 'bandpass', q: .8 }, o)); tone(230, .09, Object.assign({ vol: .05, f2: 160 }, o)); }
+    if (L === 1 && i === 12) noiz(.12, Object.assign({ vol: .05, f: 2200, type: 'bandpass', q: 1 }, o));
+    const pat = [0, null, 0, null, 4, null, 0, 3, 0, null, 0, null, 2, null, 3, 4], dg = pat[i];
+    if (dg !== null) tone(midiF(this.noteM(dg, -1)), spb * 1.7, Object.assign({ type: 'sawtooth', vol: L >= 2 ? .085 : .065, lp: L >= 2 ? 1100 : 650, a: .004 }, o));
+    if (L >= 3) { const ch = [0, 2, 4, 7, 4, 2][i % 6] + (i >= 8 ? 1 : 0); tone(midiF(this.noteM(ch, 1)), .13, Object.assign({ type: 'square', vol: .022, lp: 2600 }, o)); }
+    if (L >= 2 && i === 0 && rnd() < .5) tone(midiF(this.noteM(4, 1)), spb * 6, Object.assign({ type: 'triangle', vol: .03, a: .02 }, o));
+  },
   update(dt, tension, boss, filt) {
     if (!this.started) return;
+    this.combat(dt, tension, boss);
     this.tension = lerp(this.tension, tension, dt * .6); this.boss = lerp(this.boss, boss, dt * .5);
     this.calm = 1 - this.tension * .8; this.filt = filt || 1600;
     const t = AU.ctx.currentTime;
