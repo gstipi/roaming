@@ -315,6 +315,26 @@ const LORE = [
   ['Etched in Aether: TO THE ONE WHO COMES AFTER — KEEP GOING. I DID.', 3],
 ];
 
+const PUPS = {
+  overdrive:  { name: 'Overdrive',        desc: 'Fire rate doubled.',                 cat: 'off',   dur: 14, col: '#ff8a5a', icon: '»' },
+  pierce:     { name: 'Piercing Rounds',  desc: 'Shots punch through two more enemies.', cat: 'off', dur: 16, col: '#ffd27a', icon: '↟' },
+  spread:     { name: 'Spread Shot',      desc: 'Every shot gains two side shots.',   cat: 'off',   dur: 15, col: '#ffb36b', icon: '⋔' },
+  dmg2:       { name: 'Double Damage',    desc: 'All damage doubled.',                cat: 'off',   dur: 12, col: '#ff5a5a', icon: '×2' },
+  homing:     { name: 'Homing Rounds',    desc: 'Your bolts steer into targets.',     cat: 'off',   dur: 16, col: '#ff8ad8', icon: '◎' },
+  invuln:     { name: 'Aegis Bubble',     desc: 'Nothing can touch you.',             cat: 'def',   dur: 8,  col: '#ffffff', icon: '◯' },
+  overcharge: { name: 'Shield Overcharge', desc: 'Shields doubled and refilled.',     cat: 'def',   dur: 18, col: '#7fd7ff', icon: '◈' },
+  reflect:    { name: 'Reflector',        desc: 'Enemy shots bounce back at them.',   cat: 'def',   dur: 14, col: '#c8b0ff', icon: '⟲' },
+  repair:     { name: 'Repair Burst',     desc: '40% hull restored, then fast repairs.', cat: 'def', dur: 10, col: '#8affc1', icon: '+' },
+  magnet:     { name: 'Mega-Magnet',      desc: 'All loot nearby flies to you.',      cat: 'util',  dur: 10, col: '#5ff3ff', icon: '∪' },
+  timeslow:   { name: 'Time Slow',        desc: 'Enemies and their shots crawl.',     cat: 'util',  dur: 10, col: '#9fb8ff', icon: '◷' },
+  speed:      { name: 'Speed Surge',      desc: '+40% speed and thrust.',             cat: 'util',  dur: 15, col: '#8affc1', icon: '➶' },
+  xp2:        { name: 'Insight',          desc: 'XP doubled.',                        cat: 'util',  dur: 20, col: '#8affc1', icon: '✦' },
+  ore2:       { name: 'Rich Veins',       desc: 'Ore yield doubled.',                 cat: 'util',  dur: 20, col: '#5ff3ff', icon: '◆' },
+  nova:       { name: 'Nova Bomb',        desc: 'A blast that clears the sky.',       cat: 'clear', instant: 1, col: '#ffe9a8', icon: '✸' },
+  orbital:    { name: 'Orbital Strike',   desc: 'Lances fall on your enemies.',       cat: 'clear', dur: 4,  col: '#ff6a6a', icon: '⇣' },
+  wingman:    { name: 'Wingman',          desc: 'An allied ship fights beside you.',  cat: 'clear', dur: 20, col: '#8affc1', icon: '▲' },
+  dswarm:     { name: 'Drone Swarm',      desc: 'Six attack drones orbit you.',       cat: 'clear', dur: 15, col: '#a8ff7a', icon: '✲' },
+};
 const SPEC_DEFS = {
   emp:   { cd: 20 }, decoy: { cd: 18 }, gwell: { cd: 22 }, phase: { cd: 7 },
 };
@@ -475,6 +495,7 @@ const SFX = {
   whale: () => { tone(rnd(140, 180), 3.5, { vol: .05, f2: rnd(90, 120), a: 1.2, lp: 700 }); },
   death: () => { noiz(3, { vol: .25, f: 700, f2: 40 }); tone(55, 3, { vol: .2, f2: 25 }); },
   web: () => tone(500, .2, { type: 'triangle', vol: .02, f2: 250 }),
+  powerup: () => { [0, 4, 7, 12].forEach((d, i) => tone(MUSIC.noteF(d, 2), .5, { vol: .06, delay: i * .05, type: 'triangle' })); },
   rail: () => { noiz(.25, { vol: .08, f: 5000, f2: 800, type: 'bandpass', q: 3 }); tone(1800, .2, { type: 'sawtooth', vol: .03, f2: 200, lp: 3000 }); },
 };
 const SFX_LIM = { shoot: .05, hit: .04, pickup: .045, flak: .07, rock: .06, boom: .05, shield: .08, hull: .1, arc: .06, missile: .1, coin: .06, web: .1 };
@@ -758,6 +779,15 @@ function genChunk(cx, cy) {
   if (ring >= 2 && !inA && !diff.n && rg.f() < (ring === 3 ? .18 : .1)) ch.spawns.push({ k: 'nest', x: ox + rg.r(300, CHUNK - 300), y: oy + rg.r(300, CHUNK - 300) });
   // krill clouds
   if (rg.f() < .14) P('krill', { x: ox + rg.r(0, CHUNK), y: oy + rg.r(0, CHUNK), n: rg.i(25, 50), pts: null });
+  // supply crates & power-up beacons (separate stream so older worlds stay stable)
+  const rp = RNG(hash3(run.seed ^ 0xc4a7e, cx, cy));
+  const nCr = rp.f() < .2 + ring * .04 ? 1 : 0;
+  for (let i = 0; i < nCr; i++) {
+    const src = ch.rocks.length ? rp.pick(ch.rocks) : null, id = 1000 + i;
+    const x = src ? src.x + rp.r(-120, 120) : ox + rp.r(200, CHUNK - 200), y = src ? src.y + rp.r(-120, 120) : oy + rp.r(200, CHUNK - 200);
+    if (!mined.includes(id)) { const c = makeRock(rp, x, y, 13, 'ferrite', key, id, false); c.crate = 1; c.hp = c.max = 22 * (1 + ring * .6); ch.rocks.push(c); }
+  }
+  if (!nearHaven && rp.f() < .07) P('pub', { id: 'u' + key, x: ox + rp.r(300, CHUNK - 300), y: oy + rp.r(300, CHUNK - 300), taken: !!diff.pb, guard: ring >= 1 && rp.f() < .5, woke: false, ph: rp.r(0, TAU) });
   return ch;
 }
 
@@ -861,6 +891,7 @@ const KINDS = {
   carrier:     { fac: 'redwake', name: 'Red Wake Carrier',  hp: 340, r: 34, spd: 90,  acc: .7,  dmg: 7,  cd: 7,   range: 560, ai: 'carrier', xp: 45, cr: 60, col: '#ff7a5a', shape: 'carrier' },
   splitter:    { fac: 'choir',   name: 'Choir Splitter',    hp: 46,  r: 15, spd: 210, acc: 2.2, dmg: 8,  ai: 'chase', xp: 8, cr: 0, col: '#f08bff', shape: 'splitter', contact: 1, split: 3 },
   aegis:       { fac: 'choir',   name: 'Choir Aegis',       hp: 140, r: 22, spd: 105, acc: .9,  dmg: 8,  cd: 2.4, range: 480, ai: 'aegis', xp: 26, cr: 0, col: '#9f8bff', shape: 'aegis', shieldHp: 180, aura: 1 },
+  wingman:     { fac: 'ally',    name: 'Wingman',           hp: 9999, r: 12, spd: 420, acc: 3, ai: 'wingman', col: '#8affc1', shape: 'wren', passive: 1, ghost: 1 },
   whale:       { fac: 'fauna',   name: 'Star Whale',        hp: 9999, r: 60, spd: 75, acc: .3, ai: 'whale', col: '#9fd8ff', shape: 'whale', passive: 1, ghost: 1 },
   leviathan:   { fac: 'fauna',   name: 'The Leviathan',     hp: 3000, r: 42, spd: 230, acc: 1.1, dmg: 18, cd: 6, ai: 'leviathan', xp: 400, cr: 800, col: '#7ff0ff', shape: 'levhead', boss: 1, hostile: 1, contact: 1 },
   matriarch:   { fac: 'choir',   name: 'Choir Matriarch',   hp: 2800, r: 58, spd: 110, acc: .8, dmg: 8, cd: 3, ai: 'matriarch', xp: 400, cr: 600, col: '#e07bff', shape: 'matriarch', boss: 1, hostile: 1 },
@@ -953,6 +984,15 @@ function dodge(e, dt) {
   }
 }
 const AI = {
+  wingman(e, dt) {
+    const S = run.ship; let t = null, bd = 650 * 650;
+    for (const h of W.hostiles) { const d = dist2(h.e.x, h.e.y, e.x, e.y); if (!h.e.dead && d < bd) { bd = d; t = h.e; } }
+    const side = S.a + PI * .75, fx = S.x + Math.cos(side) * 70, fy = S.y + Math.sin(side) * 70;
+    if (t && dist2(S.x, S.y, t.x, t.y) < 700 * 700) { const a = Math.atan2(e.y - t.y, e.x - t.x) + .6; steerTo(e, t.x + Math.cos(a) * 200, t.y + Math.sin(a) * 200, spdOf(e), e.K.acc, dt); faceTo(e, t.x, t.y, dt, 8);
+      if ((e.cd -= dt) <= 0) { e.cd = .3; const a2 = Math.atan2(t.y - e.y, t.x - e.x); W.proj.push({ x: e.x, y: e.y, vx: Math.cos(a2) * 950, vy: Math.sin(a2) * 950, dmg: 14 * ST.dmg * (1 + run.level * .04), fac: 'player', r: 4, life: .8, kind: 'bolt', col: '#8affc1', pierce: 0, type: 'kinetic' }); }
+    } else { steerTo(e, fx, fy, Math.max(spdOf(e) * .6, Math.hypot(S.vx, S.vy) * 1.1), e.K.acc, dt); faceTo(e, e.x + S.vx + Math.cos(S.a), e.y + S.vy + Math.sin(S.a), dt, 4); }
+    if (dist2(e.x, e.y, S.x, S.y) > 1600 * 1600) { e.x = fx; e.y = fy; }
+  },
   kamikaze(e, dt) {
     const t = e.tgt; if (!t) return wander(e, dt, .6);
     const d = dist(e.x, e.y, t.x, t.y);
@@ -1165,6 +1205,7 @@ function damageEnt(e, dmg, src, o = {}) {
   if (e === run.ship) { damagePlayer(dmg, src ? src.K.name : 'something'); return; }
   if (e === W.decoy || !e || e.dead || e.K.ghost) return;
   if (src === 'player' && e.fac === 'choir' && run.artifacts.includes('crown')) dmg *= 1.25;
+  if (src === 'player' && puOn('dmg2')) dmg *= 2;
   if (src === 'player' && o.crit !== false && rnd() < ST.crit) { dmg *= 2; o.critHit = 1; }
   if (e.fac === 'choir' && !e.K.aura && W.aegis && W.aegis.some(a => a !== e && dist2(a.x, a.y, e.x, e.y) < 230 * 230)) dmg *= .7;
   if (o.type) {
@@ -1207,6 +1248,8 @@ function killEnt(e, byP) {
   for (let i = 0; i < nm; i++) drop('xp', e.x, e.y, { v: xp / nm });
   if (K.cr && rnd() < .65) drop('cr', e.x, e.y, { v: Math.round(K.cr * lf * rnd(.7, 1.3) * (e.elite ? 2 : 1)) });
   if (rnd() < (e.capName ? .5 : e.elite ? .3 : .07)) drop('rep', e.x, e.y, { v: .14 });
+  if (rnd() < (K.boss || e.capName ? 1 : e.k === 'nest' ? .4 : e.elite ? .25 : .035)) dropPowerup(e.x, e.y);
+  if (K.boss) dropPowerup(e.x + 30, e.y);
   const modCh = K.boss ? 1 : e.k === 'nest' ? .3 : e.capName ? .4 : e.elite ? .12 : .014;
   if (rnd() < modCh) drop('mod', e.x, e.y, { item: randomMod(W.ring, K.boss ? 1 : 0) });
   const artCh = K.boss ? .7 : e.k === 'nest' ? .05 : e.elite ? .025 : .002;
@@ -1240,6 +1283,7 @@ function updateProj(dt) {
     const p = W.proj[i];
     let pdt = dt;
     if (p.fac !== 'player' && W.slowZone && inZone(p.x, p.y, 'slow')) pdt *= .45;
+    if (p.fac !== 'player' && puOn('timeslow')) pdt *= .4;
     p.life -= pdt;
     if (p.life <= 0) { if (p.kind === 'mine' || p.blast) explodeProj(p); W.proj.splice(i, 1); continue; }
     if (p.homing) {
@@ -1282,7 +1326,7 @@ function updateProj(dt) {
         if (dist2(p.x, p.y, tg.x, tg.y) < (tr + p.r) ** 2) {
           if (tg === S) {
             if (G.invuln <= 0) {
-              if (run.artifacts.includes('mirror') && rnd() < .1) { p.vx *= -1.2; p.vy *= -1.2; p.fac = 'player'; p.hp = false; p.col = '#ffffff'; continue; }
+              if (puOn('reflect') || run.artifacts.includes('mirror') && rnd() < .1) { p.vx *= -1.2; p.vy *= -1.2; p.fac = 'player'; p.hp = false; p.col = '#ffffff'; continue; }
               if (p.blast) explodeProj(p); else damagePlayer(p.dmg, p.src);
               if (p.slowFx) W.slowed = p.slowFx;
             }
@@ -1366,12 +1410,12 @@ function recomputeStats() {
   const H = HULLS[run.hull], c = run.cards, u = id => run.up[id] || 0;
   let beams = u('beams'), mt = 1;
   for (const m of run.slots.mining) if (m) { beams += 1 + Math.floor((m.tier - 1) / 2); mt = Math.max(mt, m.tier); }
-  const maxShield = H.shield * (1 + .25 * modTier('shieldb')) * (1 + .2 * u('shield')) * (1 + .06 * lv('h_shield'));
+  const maxShield = H.shield * (1 + .25 * modTier('shieldb')) * (1 + .2 * u('shield')) * (1 + .06 * lv('h_shield')) * (puOn('overcharge') ? 2 : 1);
   ST = {
     maxHull: (H.hull + 25 * modTier('plating') + 20 * u('hull') + (hasArt('heart') ? 30 : 0) + 1.5 * (run.level - 1)) * (1 + .06 * lv('h_hull')),
     maxShield, shieldRegen: maxShield * .13 * (1 + .25 * u('regen')), shieldDelay: 4 / (1 + .22 * u('regen')),
-    speed: H.speed * (1 + .08 * modTier('thruster')) * (1 + .06 * u('speed')),
-    thrust: H.thrust * (1 + .09 * modTier('thruster')) * (1 + .07 * u('speed')),
+    speed: H.speed * (1 + .08 * modTier('thruster')) * (1 + .06 * u('speed')) * (puOn('speed') ? 1.4 : 1),
+    thrust: H.thrust * (1 + .09 * modTier('thruster')) * (1 + .07 * u('speed')) * (puOn('speed') ? 1.4 : 1),
     turn: H.turn * (1 + .05 * u('speed')),
     cargo: Math.round(H.cargo * (1 + .3 * modTier('cargo')) * (1 + .2 * u('cargo'))),
     beams: Math.min(beams, 8), mineRate: 30 * (1 + .4 * (mt - 1)) * (1 + .22 * u('mpow')),
@@ -1386,7 +1430,7 @@ function recomputeStats() {
     fireRate: (c.overclock ? 1.15 : 1) * (1 + .06 * u('rate')),
     crit: .03 + (c.optics ? .1 : 0), armor: 1.6 * u('armor'),
     xpMult: (1 + .15 * u('xp')) * (hasArt('singing') ? 1.12 : 1),
-    hullRegen: .6 * modTier('nanites') + (hasArt('heart') ? .5 : 0) + .4 * u('nano'),
+    hullRegen: .6 * modTier('nanites') + (hasArt('heart') ? .5 : 0) + .4 * u('nano') + (puOn('repair') ? 4 : 0),
     specCd: Math.max(.45, 1 - .14 * u('spec')) * (1 - .08 * lv('s_cd')),
     price: (1 + .04 * lv('c_price')) * (c.trader ? 1.1 : 1), sell: hasArt('ledger') ? 1.15 : 1,
     salvage: c.salvager ? 1.6 : 1,
@@ -1495,9 +1539,16 @@ function pickTarget(range, cone) {
   }
   return best;
 }
-function pShoot(ang, sp, dmg, o = {}) {
+const PU_BOLTS = { bolt: 1, ric: 1, ion: 1, rail: 1, plasma: 1, missile: 1 };
+function pShoot(ang, sp, dmg, o = {}, side) {
   const S = run.ship;
-  W.proj.push(Object.assign({ x: S.x + Math.cos(ang) * 16, y: S.y + Math.sin(ang) * 16, vx: Math.cos(ang) * sp + S.vx * .5, vy: Math.sin(ang) * sp + S.vy * .5, dmg, fac: 'player', r: 4, life: 1, kind: 'bolt', col: '#9fe8ff', pierce: 0 }, o));
+  const p = Object.assign({ x: S.x + Math.cos(ang) * 16, y: S.y + Math.sin(ang) * 16, vx: Math.cos(ang) * sp + S.vx * .5, vy: Math.sin(ang) * sp + S.vy * .5, dmg, fac: 'player', r: 4, life: 1, kind: 'bolt', col: '#9fe8ff', pierce: 0 }, o);
+  if (PU_BOLTS[p.kind]) {
+    if (puOn('pierce')) p.pierce = (p.pierce || 0) + 2;
+    if (puOn('homing') && !p.homing && (p.kind === 'bolt' || p.kind === 'ric')) { p.homing = 1; p.maxSp = sp; p.life *= 1.4; }
+    if (puOn('spread') && !side && p.kind !== 'plasma') for (const d of [-.22, .22]) pShoot(ang + d, sp, dmg * .6, o, true);
+  }
+  W.proj.push(p);
 }
 const leadAng = (t, sp) => { const S = run.ship, d = dist(S.x, S.y, t.x, t.y), tt = d / sp; return Math.atan2(t.y + t.vy * tt - S.y, t.x + t.vx * tt - S.x); };
 const WEAP = {
@@ -1643,7 +1694,7 @@ function arcChain(from, first, n, dmg, col) {
   W.arcs.push({ pts, life: .18, col });
 }
 function updateWeapons(dt) {
-  const fr = ST.fireRate * (W.inSurge ? 1.5 : 1);
+  const fr = ST.fireRate * (W.inSurge ? 1.5 : 1) * (puOn('overdrive') ? 2 : 1);
   W.drones.length = 0;
   for (const m of run.slots.weapon) {
     if (!m) continue; const ws = W.wst[m.id] || (W.wst[m.id] = { cd: rnd(.3) });
@@ -1684,9 +1735,10 @@ function updateMining(dt) {
 function breakRock(r) {
   const i = W.rocks.indexOf(r); if (i < 0) return; W.rocks.splice(i, 1);
   if (r.id >= 0) markDiff(r.ck, 'm', r.id);
+  if (r.crate) { burst(r.x, r.y, 20, '#8affc1', 180, .6, 2.2); debris(r.x, r.y, '#8affc1', 5); sfx('rock'); dropPowerup(r.x, r.y); if (rnd() < .5) drop('cr', r.x, r.y, { v: Math.round(rnd(15, 35) * levelAt(r.x, r.y)) }); toast('Supply crate cracked open.', '#8affc1', 2); return; }
   const col = r.gold ? '#ffd27a' : ORES[r.ore].col;
   burst(r.x, r.y, 10 + r.r * .6, col, 160, .7, 2.2); sfx('rock');
-  const units = Math.max(1, Math.round(r.r / 9 * ST.yield * (r.gold ? 3 : 1) * (rnd() < .5 ? 1 : 1.25)));
+  const units = Math.max(1, Math.round(r.r / 9 * ST.yield * (r.gold ? 3 : 1) * (rnd() < .5 ? 1 : 1.25) * (puOn('ore2') ? 2 : 1)));
   const n = Math.min(10, units), per = units / n;
   for (let k = 0; k < n; k++) drop('ore', r.x + rnd(-r.r, r.r) * .5, r.y + rnd(-r.r, r.r) * .5, { item: r.ore, v: per });
   run.stats.rocks++;
@@ -1718,13 +1770,13 @@ function dropArtifact(x, y) {
   drop('art', x, y, { item: R.pick(left) });
 }
 function gainXP(v) {
-  run.xp += v * ST.xpMult;
+  run.xp += v * ST.xpMult * (puOn('xp2') ? 2 : 1);
   let need = xpNeed(run.level);
   while (run.xp >= need) { run.xp -= need; run.level++; run.pendingLevels++; need = xpNeed(run.level); }
 }
 const xpNeed = l => Math.floor(12 * Math.pow(l, 1.3) + 12);
 function updatePicks(dt) {
-  const S = run.ship, mg2 = ST.magnet ** 2, free = cargoFree();
+  const S = run.ship, mg2 = (ST.magnet * (puOn('magnet') ? 7 : 1)) ** 2, free = cargoFree();
   let freeLeft = free;
   for (let i = W.picks.length - 1; i >= 0; i--) {
     const p = W.picks[i]; p.t += dt; p.life -= dt;
@@ -1754,6 +1806,7 @@ function collect(p) {
     case 'mod': run.inv.push(p.item); toast(`Salvaged module: ${MODS[p.item.id].name} ${romanTier(p.item.tier)} (install at a station)`, '#a8f4ff', 4); sfx('coin'); break;
     case 'art': addArtifact(p.item); break;
     case 'shard': if (p.sid != null) run.looseShards = run.looseShards.filter(l => l.id !== p.sid); gainShard(); break;
+    case 'pu': activatePU(p.item); break;
     case 'echo': run.bonusEchoes = (run.bonusEchoes || 0) + p.v; floater(S.x, S.y - 24, '+' + p.v + ' Echoes', '#c78bff'); break;
   }
 }
@@ -1769,6 +1822,66 @@ function gainShard() {
   banner(`Resonant Shard ${run.shards}/7`, run.shards >= 7 ? 'All seven sing together. The Anomaly calls you.' : run.shards >= 3 ? 'The shards point toward something at the edge.' : 'It hums. Somewhere, another answers.', '#ffe9a8', 6);
   if (run.shards >= 3) run.anomaly.known = true;
   gainXP(60 * levelAt(run.ship.x, run.ship.y));
+}
+
+/* ============================== POWER-UPS ============================== */
+const puOn = id => !!(run && run.pu && run.pu[id] > 0);
+function randomPU() { const cat = weighted({ off: 35, def: 25, util: 25, clear: 15 }); return R.pick(Object.keys(PUPS).filter(k => PUPS[k].cat === cat)); }
+function dropPowerup(x, y, id) { W.picks.push({ kind: 'pu', item: id || randomPU(), x, y, vx: rnd(-60, 60), vy: rnd(-60, 60), v: 1, t: 0, life: 40 }); }
+function activatePU(id) {
+  const P = PUPS[id], S = run.ship; if (!P) return;
+  run.pu = run.pu || {};
+  sfx('powerup'); haptic(25); ring(S.x, S.y, 16, 160, .5, P.col, 4);
+  toast(`${P.name}: ${P.desc}`, P.col, 3);
+  if (P.instant) { if (id === 'nova') nova(); return; }
+  const had = run.pu[id] > 0;
+  run.pu[id] = Math.min(P.dur * 1.6, (run.pu[id] || 0) + P.dur);
+  if (id === 'repair') S.hull = Math.min(ST.maxHull, S.hull + ST.maxHull * .4);
+  if (id === 'wingman' && !had) spawnWingman();
+  if (['overcharge', 'speed', 'repair'].includes(id)) { recomputeStats(); if (id === 'overcharge') S.shield = ST.maxShield; }
+}
+function nova() {
+  const S = run.ship, R0 = 900, dmg = 140 * ST.dmg * (1 + run.level * .05);
+  G.white = .45; shake(14); sfx('emp'); sfx('boom', { big: 1 }); ring(S.x, S.y, 20, R0, 1, '#ffe9a8', 8); ring(S.x, S.y, 10, R0 * .6, .7, '#ffffff', 4);
+  for (const e of W.ents) if (!e.dead && isHostileP(e) && dist2(e.x, e.y, S.x, S.y) < R0 * R0) damageEnt(e, e.K.boss ? dmg * .3 : dmg, 'player', { type: 'exotic' });
+  W.proj = W.proj.filter(p => p.fac === 'player' || dist2(p.x, p.y, S.x, S.y) > R0 * R0);
+}
+function spawnWingman() {
+  const S = run.ship, e = spawnEnt('wingman', S.x - Math.cos(S.a) * 60, S.y - Math.sin(S.a) * 60, { lvl: 1 });
+  if (e) { e.a = S.a; burst(e.x, e.y, 20, '#8affc1', 160, .5); }
+}
+function updatePowerups(dt) {
+  if (!run.pu) run.pu = {};
+  const S = run.ship; let changed = false;
+  for (const k in run.pu) { if (run.pu[k] > 0) { run.pu[k] -= dt; if (run.pu[k] <= 0) { delete run.pu[k]; changed = true; if (k === 'wingman') for (const e of W.ents) if (e.k === 'wingman') { burst(e.x, e.y, 20, '#8affc1', 160, .5); e.dead = 1; } } } }
+  if (changed) recomputeStats();
+  if (puOn('invuln')) G.invuln = Math.max(G.invuln, .1);
+  if (puOn('orbital') && (W.orbT = (W.orbT || 0) - dt) <= 0) {
+    W.orbT = .32; const c = W.hostiles.filter(h => h.d2 < 900 * 900 && !h.e.dead);
+    if (c.length) { const e = R.pick(c).e; W.fx.push({ t: 'strike', x: e.x, y: e.y, life: .35, max: .35 }); explodeProj({ x: e.x + rnd(-10, 10), y: e.y + rnd(-10, 10), blast: 90, dmg: 60 * ST.dmg * (1 + run.level * .03), fac: 'player', col: '#ff6a6a', type: 'energy' }); shake(2); }
+  }
+  W.pdrones = null;
+  if (puOn('dswarm')) {
+    W.pdrones = []; const dps = 30 * ST.dmg * (1 + run.level * .03);
+    for (let i = 0; i < 6; i++) {
+      const a = -G.time * 3 + i * TAU / 6, x = S.x + Math.cos(a) * 95, y = S.y + Math.sin(a) * 95; W.pdrones.push({ x, y, a: a - PI / 2 });
+      for (const h of W.hostiles) { const e = h.e; if (e.dead || h.d2 > 260 * 260) continue; if (dist2(x, y, e.x, e.y) < (e.r + 12) ** 2 && (e.pdt = (e.pdt || 0) - dt) <= 0) { e.pdt = .2; damageEnt(e, dps * .2, 'player', { type: 'kinetic' }); } }
+    }
+  }
+  // power-up beacons in the world
+  for (const f of W.feats) {
+    if (f.t !== 'pub' || f.taken) continue;
+    const d2 = dist2(f.x, f.y, S.x, S.y);
+    if (f.guard && !f.woke && d2 < 750 * 750) { f.woke = true; const l = levelAt(f.x, f.y); for (let i = 0; i < R.i(2, 4); i++) { const a = rnd(TAU); spawnEnt(W.ring >= 2 && i === 0 ? 'sentinel' : rnd() < .5 ? 'raider' : 'swarm', f.x + Math.cos(a) * 220, f.y + Math.sin(a) * 220, { lvl: l, hunt: 1 }); } toast('The beacon is guarded.', '#ffd27a', 2.5); }
+    if (d2 < 60 * 60) { f.taken = true; markDiff(f.ck, 'pb'); activatePU(f.item || randomPU()); burst(f.x, f.y, 40, '#ffd27a', 260, .8); }
+  }
+}
+function drawPUIcon(x, y, r, id, frac) {
+  const P = PUPS[id];
+  ctx.fillStyle = 'rgba(6,10,22,.7)'; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+  ctx.strokeStyle = hexA(P.col, .25); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.stroke();
+  ctx.strokeStyle = P.col; ctx.beginPath(); ctx.arc(x, y, r, -PI / 2, -PI / 2 + TAU * clamp(frac, 0, 1)); ctx.stroke();
+  txt(P.icon, x, y + r * .38, r * 1.05, P.col, 'center', 600);
 }
 
 /* ============================== ABILITIES ============================== */
@@ -1976,6 +2089,7 @@ function lootWreck(f) {
   drop('xp', f.x, f.y, { v: 14 * lvl });
   if (rnd() < .28 * ST.salvage) drop('mod', f.x, f.y, { item: randomMod(f.ring) });
   if (rnd() < .05 * ST.salvage) dropArtifact(f.x, f.y);
+  if (rnd() < .3) dropPowerup(f.x, f.y);
   if (f.lore) addLore(f.ring);
   run.stats.wrecks++; contractEvent('salvage', f);
   if (f.trap) {
@@ -2491,7 +2605,7 @@ function newRun(o) {
     inv: [], wl: {}, up: {}, cards: {}, evos: {}, level: 1, xp: 0, rerolls: 1 + lv('x_reroll') + (0), credits: 150 + lv('c_credits') * 150, banked: 0,
     cargo: {}, artifacts: [], shards: 0, rep: {}, contracts: [], stn: {}, diff: {}, explored: {}, known: { st: {}, worm: {}, wreck: {}, bh: {}, planet: {} }, lore: [],
     kills: 0, killsBy: {}, maxDist: 0, giants: 0, contractsDone: 0, legacyFound: false, secondWind: false, ascended: false, waypoint: null,
-    anomaly: tg.anomaly, beacons: tg.beacons, legacy: null, cd: { boost: 0, scan: 0, spec: 0 }, stats: { rocks: 0, scans: 0, wrecks: 0, warps: 0 }, bonusEchoes: 0, pendingLevels: 0, looseShards: [],
+    anomaly: tg.anomaly, beacons: tg.beacons, legacy: null, cd: { boost: 0, scan: 0, spec: 0 }, stats: { rocks: 0, scans: 0, wrecks: 0, warps: 0 }, bonusEchoes: 0, pendingLevels: 0, looseShards: [], pu: {},
   };
   for (const f in FACTIONS) run.rep[f] = FACTIONS[f].start;
   run.slots.weapon[0] = { id: o.weapon || 'pulse', tier: 1 }; run.wl[o.weapon || 'pulse'] = 1;
@@ -2734,6 +2848,8 @@ function drawWorld() {
   for (const f of W.feats) if (f.t === 'wreck' && inView(f.x, f.y, 150)) drawWreck(f.x, f.y, f.a, f.size, f.looted, f.hull, '#a8c8e8');
   const L = run.legacy; if (L && inView(L.x, L.y, 200)) { drawWreck(L.x, L.y, .6, 1.4, L.found, 1, '#e0b0ff'); if (!L.found) { glow(L.x, L.y, 180, '#e0b0ff', .25 + Math.sin(t * 2) * .1); } }
   for (const c of run.contracts) if (c.type === 'salvage' && !c.got && inView(c.tx, c.ty, 150)) { drawWreck(c.tx, c.ty, 1, 1, false, 2, '#8affc1'); glow(c.tx, c.ty, 90, '#8affc1', .2 + Math.sin(t * 3) * .1); }
+  // power-up beacons
+  for (const f of W.feats) if (f.t === 'pub' && !f.taken && inView(f.x, f.y, 120)) { const ph = t * 2 + f.ph; glow(f.x, f.y, 90, '#ffd27a', .22 + Math.sin(ph) * .08); for (let k = 0; k < 2; k++) { ctx.save(); ctx.translate(f.x, f.y); ctx.rotate(ph * (k ? -.5 : .7)); polyPath([1, 0, 0, 1, -1, 0, 0, -1], 22 + k * 12); gstroke('#ffd27a', 1.4 * PX, .8 - k * .3); ctx.restore(); } glow(f.x, f.y, 12, '#ffffff', .9); }
   // krill
   for (const f of W.feats) if (f.t === 'krill' && f.pts && inView(f.x, f.y, 300)) { ctx.fillStyle = '#a8f4ff'; for (const p of f.pts) { ctx.globalAlpha = .4 + Math.sin(t * 3 + p.ph) * .3; ctx.fillRect(p.x - 1.2, p.y - 1.2, 2.4, 2.4); } ctx.globalAlpha = 1; }
   // rocks
@@ -2754,6 +2870,10 @@ function drawWorld() {
   if (W.gwell) { const g = W.gwell; glow(g.x, g.y, 140, '#c78bff', .5); glow(g.x, g.y, 40, '#ffffff', .6); ctx.beginPath(); ctx.arc(g.x, g.y, g.r, 0, TAU); gstroke('#c78bff', 1 * PX, .25); }
   // player
   if (G.state !== 'dying' && G.state !== 'dead') drawPlayer();
+  if (W.pdrones) for (const d of W.pdrones) { ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.a); polyPath(SHP.swarm, 8); gstroke('#a8ff7a', 1.4 * PX); ctx.restore(); glow(d.x, d.y, 18, '#a8ff7a', .45); }
+  if (puOn('invuln')) { ctx.beginPath(); ctx.arc(S.x, S.y, 34 + Math.sin(t * 8) * 2, 0, TAU); gstroke('#ffffff', 2 * PX, .7); glow(S.x, S.y, 60, '#ffffff', .18); }
+  if (puOn('reflect')) { ctx.beginPath(); ctx.arc(S.x, S.y, 30, t * 3, t * 3 + PI * 1.5); gstroke('#c8b0ff', 1.5 * PX, .7); }
+  if (puOn('overdrive') || puOn('dmg2')) glow(S.x, S.y, 50, puOn('dmg2') ? '#ff5a5a' : '#ff8a5a', .22 + Math.sin(t * 10) * .06);
   // drones
   for (const d of W.drones) { ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.a); polyPath(SHP.swarm, 7); gstroke('#a8ff7a', 1.4 * PX); ctx.restore(); glow(d.x, d.y, 16, '#a8ff7a', .4); }
   // lance beams
@@ -2767,6 +2887,7 @@ function drawWorld() {
   // fx
   for (const f of W.fx) {
     if (f.t === 'ring') { const p = 1 - f.life / f.max; ctx.beginPath(); ctx.arc(f.x, f.y, lerp(f.r0, f.r1, 1 - Math.pow(1 - p, 2)), 0, TAU); gstroke(f.col, f.w * PX * (1 - p) + .5 * PX, 1 - p); }
+    else if (f.t === 'strike') { const k = f.life / f.max; ctx.beginPath(); ctx.moveTo(f.x, f.y - 900); ctx.lineTo(f.x, f.y); gstroke('#ff8a8a', (2 + k * 10) * PX, k); glow(f.x, f.y, 60, '#ff6a6a', k); }
     else if (f.t === 'beam') { const k = f.life / f.max; ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.lineTo(f.x + Math.cos(f.a) * f.len, f.y + Math.sin(f.a) * f.len); gstroke(f.col, (1 + k * 2.5) * PX, k); }
     else if (f.t === 'flash') { glow(f.x, f.y, f.r, '#fff2d8', f.life / f.max * .8); glow(f.x, f.y, f.r * .6, f.col, f.life / f.max); }
     else if (f.t === 'ripple') { if (!f.e.dead) { ctx.beginPath(); ctx.arc(f.e.x, f.e.y, f.e.r * 1.4, f.a - .7, f.a + .7); gstroke('#c8b0ff', 2.5 * PX * f.life / f.max, f.life / f.max * 1.5); } }
@@ -2795,6 +2916,7 @@ function drawWorld() {
   if (W.salvaging && W.salvaging.prog > 0) { const p = W.salvaging.prog; ctx.globalCompositeOperation = 'lighter'; ctx.beginPath(); ctx.arc(S.x, S.y, 34, -PI / 2, -PI / 2 + TAU * p); gstroke('#8affc1', 3 * PX); ctx.globalCompositeOperation = 'source-over'; }
 }
 function drawRock(r) {
+  if (r.crate) { ctx.save(); ctx.translate(r.x, r.y); ctx.rotate(r.rot * .3); ctx.beginPath(); ctx.rect(-11, -11, 22, 22); ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = 'rgba(10,30,22,.9)'; ctx.fill(); ctx.globalCompositeOperation = 'lighter'; gstroke('#8affc1', (1.4 + r.flash) * PX); ctx.beginPath(); ctx.moveTo(-11, -4); ctx.lineTo(11, -4); ctx.moveTo(-11, 4); ctx.lineTo(11, 4); ctx.moveTo(-4, -11); ctx.lineTo(-4, 11); gstroke('#8affc1', .8 * PX, .5); ctx.restore(); glow(r.x, r.y, 30, '#8affc1', .2 + Math.sin(G.time * 3 + r.x) * .08); return; }
   ctx.save(); ctx.translate(r.x, r.y); ctx.rotate(r.rot);
   const col = r.gold ? '#ffd27a' : ORES[r.ore].col;
   polyPath(r.v, r.r);
@@ -2818,6 +2940,7 @@ function drawPick(p) {
     case 'art': glow(p.x, p.y, 44, '#ffd27a', .55 + Math.sin(t * 4) * .15); glow(p.x, p.y, 12, '#ffffff', .9); break;
     case 'shard': glow(p.x, p.y, 90, '#ffe9a8', .5 + Math.sin(t * 3) * .2); glow(p.x, p.y, 20, '#ffffff', 1); ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(t * .8); polyPath([0, -1.6, .5, 0, 0, 1.6, -.5, 0], 12); gstroke('#ffffff', 1.5 * PX); ctx.restore(); break;
     case 'echo': glow(p.x, p.y, 30, '#c78bff', .6 + Math.sin(t * 5) * .2); break;
+    case 'pu': { const P = PUPS[p.item], bl = p.life < 8 ? (Math.sin(t * 16) > 0 ? 1 : .3) : 1; glow(p.x, p.y, 40, P.col, .45 * bl); ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(t * 1.5); polyPath([1, 0, .5, .87, -.5, .87, -1, 0, -.5, -.87, .5, -.87], 14); gstroke(P.col, 1.8 * PX, bl); ctx.restore(); ctx.globalCompositeOperation = 'source-over'; ctx.font = `600 ${13 * PX}px system-ui`; ctx.textAlign = 'center'; ctx.fillStyle = P.col; ctx.globalAlpha = bl; ctx.fillText(P.icon, p.x, p.y + 4.5 * PX); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'lighter'; break; }
   }
 }
 function drawProj(p) {
@@ -3062,6 +3185,7 @@ function drawScreenFx() {
     const S = run.ship, lowHull = S.hull / ST.maxHull;
     if (lowHull < .3 && G.state === 'play') { ctx.globalAlpha = clamp((.3 - lowHull) * (2.4 + Math.sin(G.time * 5) * 1.2), 0, 1); ctx.drawImage(tintVig('#ff2020'), 0, 0, VW, VH); ctx.globalAlpha = 1; }
     if (W.inHaz) { ctx.globalAlpha = .08 + (1 - S.hazard) * .14; ctx.fillStyle = W.inHaz === 'rad' ? '#9fd040' : '#a8d8ff'; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1; }
+    if (puOn('timeslow')) { ctx.globalAlpha = .1; ctx.fillStyle = '#5a7aff'; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1; }
     if (W.nebK > .02 && W.nebCol) { ctx.globalAlpha = W.nebK * .1; ctx.fillStyle = W.nebCol; ctx.fillRect(0, 0, VW, VH); ctx.globalAlpha = 1; }
   }
   if (W && W.raid && W.raid.t < 2.6 && W.raid.wave === 0 && VIG) { ctx.globalAlpha = .55 + Math.sin(G.time * 14) * .35; ctx.drawImage(tintVig(W.raid.kind === 'ambush' ? '#ff3030' : '#c040ff'), 0, 0, VW, VH); ctx.globalAlpha = 1; }
@@ -3111,6 +3235,9 @@ function drawHud() {
     txt(b.K.name, VW / 2, y + 2, 12, b.K.col, 'center', 600);
     ctx.fillStyle = 'rgba(255,255,255,.1)'; ctx.fillRect(x, y + 8, w, 5); ctx.fillStyle = b.K.col; ctx.fillRect(x, y + 8, w * clamp(b.hp / b.max, 0, 1), 5);
   }
+  // power-up icon row
+  const pus = Object.keys(run.pu || {}).filter(k => run.pu[k] > 0);
+  if (pus.length) { const ir = 14, gap = 33, y0 = by + (run.shards ? 50 : 34), x0 = bx + ir; pus.forEach((k, i) => drawPUIcon(x0 + i * gap, y0, ir, k, Math.min(1, run.pu[k] / PUPS[k].dur))); }
   // offscreen markers
   drawMarkers();
   // ability buttons
@@ -3120,7 +3247,7 @@ function drawHud() {
   // dock hint
   if (W.nearStation && G.state === 'play' && W.undockBlock !== W.nearStation.id && W.nearStation.type !== 'relay') txt('Fly into the ring to dock', VW / 2, VH - SAFE.b - 26, 12, 'rgba(216,236,255,.6)', 'center');
   // toasts
-  let ty = SAFE.t + (G.boss ? 52 : 34) + (VW < 520 ? 70 : 0);
+  let ty = SAFE.t + (G.boss ? 52 : 34) + (VW < 520 ? 70 : 0) + (Object.keys(run.pu || {}).length ? 40 : 0);
   ctx.textAlign = 'center';
   for (const tt of G.toasts) {
     const a = Math.min(1, tt.t / .4, (tt.max - tt.t) / .3 + .2);
@@ -3658,6 +3785,7 @@ function updateEnts(dt) {
     const e = W.ents[i];
     if (e.dead) { W.ents.splice(i, 1); continue; }
     let edt = dt; if (W.slowZone && !e.K.npc && inZone(e.x, e.y, 'slow')) edt *= .5;
+    if (puOn('timeslow') && isHostileP(e)) edt *= .4;
     e.t += edt;
     if (e.shred > 0) e.shred -= dt;
     if (e.burnT > 0) {
@@ -3722,7 +3850,7 @@ function loadRun() {
     run = JSON.parse(s);
     if (!run || !run.ship || !HULLS[run.hull]) throw new Error('bad save');
     run.cd = run.cd || { boost: 0, scan: 0, spec: 0 }; run.stats = run.stats || { rocks: 0, scans: 0, wrecks: 0, warps: 0 };
-    run.evos = run.evos || {}; run.inv = run.inv || []; run.pendingLevels = run.pendingLevels || 0; run.looseShards = run.looseShards || []; run.known = Object.assign({ st: {}, worm: {}, wreck: {}, bh: {}, planet: {} }, run.known || {});
+    run.evos = run.evos || {}; run.inv = run.inv || []; run.pendingLevels = run.pendingLevels || 0; run.pu = run.pu || {}; run.looseShards = run.looseShards || []; run.known = Object.assign({ st: {}, worm: {}, wreck: {}, bh: {}, planet: {} }, run.known || {});
     stationCache.clear(); freshWorld(); recomputeStats();
     return true;
   } catch (e) { try { localStorage.removeItem(RUN_KEY); } catch (_) { } run = null; return false; }
@@ -3771,6 +3899,7 @@ function update(dt) {
   updateProj(dt);
   updatePicks(dt);
   updateAbilities(dt);
+  updatePowerups(dt);
   updateContracts(dt);
   updateEscorts();
   updateEvents(dt);
